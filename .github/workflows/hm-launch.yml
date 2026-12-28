@@ -83,7 +83,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build unsigned NSIS and run static and isolated startup checks
+      - name: Build unsigned NSIS and run static checks
         shell: pwsh
         run: ./scripts/build.ps1 -Source upstream -Tag $env:HM_TAG -Sha $env:HM_SHA
       - name: Package verified installer and corresponding source
@@ -96,6 +96,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+      - name: Verify isolated startup and WebView2 network trace before any publication
+        shell: pwsh
+        run: python -B scripts/smoke.py upstream
 
   compatibility:
     needs: [discover, build]

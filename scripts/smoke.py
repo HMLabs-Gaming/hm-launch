@@ -54,13 +54,12 @@ def run(source):
     webview = root / "webview"
     data.mkdir()
     webview.mkdir()
-    log = root / "netlog.json"
     env = os.environ.copy()
     for key in ("THESEUS_CONFIG_DIR", "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", "GH_TOKEN", "GITHUB_TOKEN",
                 "HM_LAUNCH_CURSEFORGE_KEY_FILE"):
         env.pop(key, None)
     env.update(HM_LAUNCH_CONFIG_DIR=str(data), WEBVIEW2_USER_DATA_FOLDER=str(webview),
-               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f'--log-net-log="{log}"',
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--log-net-log",
                RUST_LOG="theseus=info,theseus_gui=info")
     process = subprocess.Popen([str(exe)], cwd=root, env=env)
     try:
@@ -95,8 +94,14 @@ def run(source):
         if process.poll() is None:
             process.kill()
             process.wait()
-    time.sleep(2)
-    verify_network(log)
+    for _ in range(30):
+        traces = list(webview.rglob("netlog.json"))
+        if len(traces) == 1 and traces[0].stat().st_size:
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError("Missing or ambiguous WebView2 netlog in the isolated user data directory")
+    verify_network(traces[0])
     print("Isolated startup, single instance, clean shutdown and privacy checks passed")
 
 

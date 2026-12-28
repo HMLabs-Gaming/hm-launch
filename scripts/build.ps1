@@ -57,7 +57,9 @@ try {
     corepack pnpm --filter=@modrinth/app run tauri build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
     git diff --exit-code
     & python -B "$PSScriptRoot/verify.py" $sourcePath $Tag $Sha --output
-    & python -B "$PSScriptRoot/smoke.py" $sourcePath
+    if (!$env:GITHUB_ACTIONS) {
+        & python -B "$PSScriptRoot/smoke.py" $sourcePath
+    }
 } finally {
     Pop-Location
 }
