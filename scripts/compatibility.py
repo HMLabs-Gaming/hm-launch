@@ -85,10 +85,6 @@ def run():
     hm_key = value(winreg.HKEY_CURRENT_USER, UNINSTALL + r"\HM Launch", "UninstallString")
     require(hm_key and hm_key != original_key, "Missing independent uninstall entry")
     print("Both installers and separate uninstall entries verified", flush=True)
-    if os.getenv("HM_CANDIDATE_SHA"):
-        with zipfile.ZipFile(Path("artifacts", names[1])) as source:
-            icon = source.read("source/apps/app/icons/hm-launch.ico")
-        smoke(None, installed=hm / "HM Launch.exe", icon=icon)
     first = start(original_exe, "Modrinth App")
     second = start(hm / "HM Launch.exe", "HM Launch")
     for _ in range(45):
@@ -101,6 +97,10 @@ def run():
     print("Concurrent windows, databases and profile locations verified", flush=True)
     close(*second)
     close(*first)
+    if os.getenv("HM_CANDIDATE_SHA"):
+        with zipfile.ZipFile(Path("artifacts", names[1])) as source:
+            icon = source.read("source/apps/app/icons/hm-launch.ico")
+        smoke(None, installed=hm / "HM Launch.exe", icon=icon)
     install(setup)
     require(associations() == initial and (hm_data / "app.db").is_file(), "Repair changed data or associations")
     install(hm / "uninstall.exe")

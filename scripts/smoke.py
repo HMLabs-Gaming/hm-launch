@@ -85,6 +85,13 @@ def run(source, installed=None, icon=None):
         window_icon(window, ico, 1)
         if runner:
             trace = root / "requests.json"
+            command = (
+                "$p = Get-CimInstance Win32_Process -Filter \"Name = 'msedgewebview2.exe'\"; "
+                "Write-Output ('WebView2 process count: ' + $p.Count); "
+                f"Write-Output ('Requested debugging flag present: ' + [bool]($p.CommandLine -match 'remote-debugging-port={port}')); "
+                f"Write-Output ('Loopback listener: ' + [bool](Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue))"
+            )
+            subprocess.run(["pwsh", "-NoProfile", "-Command", command], check=True, timeout=20)
             subprocess.run(["node", str(Path(__file__).with_name("observe-webview.mjs")), str(port), str(trace)],
                            check=True, timeout=40)
             verify_network(trace)

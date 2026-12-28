@@ -5,18 +5,21 @@ const [port, output] = process.argv.slice(2)
 const endpoint = 'http://127.0.0.1:' + port
 const urls = new Set()
 let target
+let diagnostic = 'No response'
 for (let i = 0; i < 20; i++) {
 	try {
 		const response = await fetch(endpoint + '/json/list', { signal: AbortSignal.timeout(2000) })
 		const pages = await response.json()
+		diagnostic = pages.map((item) => [item.type, new URL(item.url).hostname]).join(',') || 'No targets'
 		target = pages.find((item) => item.type === 'page' && new URL(item.url).hostname === 'tauri.localhost')
 		if (target) break
-	} catch {
+	} catch (error) {
+		diagnostic = error.cause?.code || error.name
 		// WebView2 can take a few seconds to expose its local test endpoint.
 	}
 	await sleep(500)
 }
-if (!target) throw new Error('HM Launch WebView2 target not found')
+if (!target) throw new Error('HM Launch WebView2 target not found: ' + diagnostic)
 const address = new URL(target.webSocketDebuggerUrl)
 if (address.protocol !== 'ws:' || !['localhost', '127.0.0.1'].includes(address.hostname) || address.port !== port) {
 	throw new Error('Unexpected WebView2 debugging address')
