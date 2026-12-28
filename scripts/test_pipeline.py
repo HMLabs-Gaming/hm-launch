@@ -28,9 +28,9 @@ class Pipeline(unittest.TestCase):
     def test_duplicate_and_first_approval(self):
         tag = BASE["tag"]
         self.assertEqual(release.decision(tag, [], None, False), "build")
-        self.assertEqual(release.decision(tag, [entry(release.FIRST)], None, False), "skip")
+        self.assertEqual(release.decision(tag, [entry(release.release_tag(tag))], None, False), "skip")
         with self.assertRaisesRegex(ValueError, "reserved"):
-            release.decision(tag, [entry(release.FIRST, draft=True)], None, False)
+            release.decision(tag, [entry(release.release_tag(tag), draft=True)], None, False)
         with self.assertRaisesRegex(ValueError, "reserved"):
             release.decision(tag, [], {"ref": "existing"}, False)
         with self.assertRaises(ValueError):
@@ -101,7 +101,7 @@ class Pipeline(unittest.TestCase):
             for name in names:
                 self.assertRegex(name, r"^[a-zA-Z0-9._-]+$")
                 (path / name).write_bytes(b"fixture")
-            draft = {"id": 13, "draft": True, "tag_name": release.FIRST, "target_commitish": control}
+            draft = {"id": 13, "draft": True, "tag_name": release.release_tag(tag), "target_commitish": control}
             assets = [{"name": name, "state": "uploaded", "digest": "sha256:" + release.sha256(path / name)}
                       for name in names]
             verified = draft | {"assets": assets}
@@ -115,7 +115,7 @@ class Pipeline(unittest.TestCase):
             with patch("builtins.print"):
                 release.publish(path, tag, sha, control)
             self.assertEqual([call.args for call in upload.call_args_list], [(13, path / name) for name in names])
-            self.assertEqual(api.call_args.args[1:], ("PATCH", {"draft": False}))
+            self.assertEqual(api.call_args.args[1:], ("PATCH", {"draft": False, "make_latest": "true"}))
 
     def test_tampering_blocks_publish(self):
         with tempfile.TemporaryDirectory() as temp:

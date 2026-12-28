@@ -1,0 +1,398 @@
+diff --git a/apps/app-frontend/src/App.vue b/apps/app-frontend/src/App.vue
+index e7d6a74537ab23da09d82429823560154c3217de..1c3933dae1a4c29e47220ac5c84c59d230049449 100644
+--- a/apps/app-frontend/src/App.vue
++++ b/apps/app-frontend/src/App.vue
+@@ -51,7 +51,6 @@ import {
+ 	TeleportOverflowMenu,
+ 	TooltipDirective,
+ 	useDebugLogger,
+-	useFormatBytes,
+ 	useHostingIntercom,
+ 	UserRoleIcon,
+ 	useVIntl,
+@@ -162,6 +161,7 @@ import { syncedPackQueryOptions } from '@/helpers/synced-packs'
+ import { get_user_preferences } from '@/helpers/user-preferences.ts'
+ import { parse_modrinth_user_link } from '@/helpers/users'
+ import {
++	areUpdatesEnabled,
+ 	enqueueUpdateForInstallation,
+ 	getOS,
+ 	setRestartAfterPendingUpdate,
+@@ -174,11 +174,6 @@ import { createAppClient } from '@/platform/modrinth-client'
+ import {
+ 	appUpdateState,
+ 	downloadAvailableAppUpdate,
+-	getNextAppUpdatePopupTime,
+-	installAvailableAppUpdate,
+-	markAppUpdateActionable,
+-	markAppUpdatePopupShown,
+-	openAppUpdateChangelog,
+ 	setAppUpdateActions,
+ } from '@/providers/app-update.ts'
+ import { createContentInstall, provideContentInstall } from '@/providers/content-install'
+@@ -232,7 +227,7 @@ const hostingRouteActive = computed(() => route.path.startsWith('/hosting'))
+ const hostingUpdateRequired = computed(
+ 	() =>
+ 		hostingRouteActive.value &&
+-		!!appUpdateState.availableUpdate.value &&
++		appUpdateState.finishedDownloading.value &&
+ 		appUpdateState.updatesEnabled.value,
+ )
+ const hostingIntercomIdentityKey = computed(() => {
+@@ -480,7 +475,11 @@ onMounted(async () => {
+ 	document.querySelector('body').addEventListener('auxclick', handleAuxClick)
+ 	document.querySelector('body').addEventListener('contextmenu', handleContextMenu)
+ 
+-	appUpdateState.updatesEnabled.value = false
++	appUpdateState.updatesEnabled.value = await areUpdatesEnabled()
++	if (appUpdateState.updatesEnabled.value) {
++		void checkForUpdate()
++		updateInterval = setInterval(checkForUpdate, 60 * 60 * 1000)
++	}
+ })
+ 
+ onUnmounted(async () => {
+@@ -488,13 +487,12 @@ onUnmounted(async () => {
+ 	document.querySelector('body').removeEventListener('auxclick', handleAuxClick)
+ 	document.querySelector('body').removeEventListener('contextmenu', handleContextMenu)
+ 	unlistenEditMenu?.()
+-	clearDelayedUpdatePopup()
++	clearInterval(updateInterval)
+ 
+ 	await unlistenUpdateDownload?.()
+ })
+ 
+ const { formatMessage } = useVIntl()
+-const formatBytes = useFormatBytes()
+ 
+ const messages = defineMessages({
+ 	warning: { id: 'app.notification.warning', defaultMessage: 'Warning' },
+@@ -1437,192 +1435,68 @@ const appUpdateDownload = {
+ }
+ let unlistenUpdateDownload
+ 
+-const {
+-	metered,
+-	finishedDownloading,
+-	downloading,
+-	restarting,
+-	availableUpdate,
+-	updateSize,
+-} = appUpdateState
+-let delayedUpdatePopupTimeout = null
++const { finishedDownloading, downloading, restarting, availableUpdate } = appUpdateState
++let updateInterval
+ 
+ const updatePopupMessages = defineMessages({
+ 	updateAvailable: {
+ 		id: 'app.update-popup.title',
+ 		defaultMessage: 'Update available',
+ 	},
+-	downloadComplete: {
+-		id: 'app.update-popup.download-complete',
+-		defaultMessage: 'Download complete',
+-	},
+-	meteredBody: {
+-		id: 'app.update-popup.body.metered',
+-		defaultMessage: `HM Launch v{version} is available now! Since you're on a metered network, we didn't automatically download it.`,
+-	},
+-	downloadedBody: {
+-		id: 'app.update-popup.body.download-complete',
+-		defaultMessage: `HM Launch v{version} has finished downloading. Reload to update now, or automatically when you close Modrinth App.`,
++	body: {
++		id: 'app.update-popup.body',
++		defaultMessage: 'HM Launch v{version} is available. Install it now to restart the launcher.',
+ 	},
+-	reload: {
+-		id: 'app.update-popup.reload',
+-		defaultMessage: 'Reload to update',
+-	},
+-	download: {
+-		id: 'app.update-popup.download',
+-		defaultMessage: 'Download ({size})',
+-	},
+-	changelog: {
+-		id: 'app.update-popup.changelog',
+-		defaultMessage: 'Changelog',
++	install: {
++		id: 'app.update-popup.install',
++		defaultMessage: 'Install and restart',
+ 	},
+ })
+ 
+-function clearDelayedUpdatePopup() {
+-	if (delayedUpdatePopupTimeout !== null) {
+-		clearTimeout(delayedUpdatePopupTimeout)
+-		delayedUpdatePopupTimeout = null
+-	}
+-}
+-
+-function getCurrentUpdatePromptStage() {
+-	return finishedDownloading.value ? 'downloaded' : 'available'
+-}
+-
+-function scheduleDelayedUpdatePopup() {
+-	clearDelayedUpdatePopup()
+-
+-	const version = availableUpdate.value?.version
+-	if (!version) {
+-		return
+-	}
+-
+-	const nextPopupTime = getNextAppUpdatePopupTime(version, getCurrentUpdatePromptStage())
+-	if (nextPopupTime === null) {
+-		return
+-	}
+-
+-	const delay = nextPopupTime - Date.now()
+-	if (delay <= 0) {
+-		showDelayedUpdatePopup()
+-		return
+-	}
+-
+-	delayedUpdatePopupTimeout = setTimeout(showDelayedUpdatePopup, Math.min(delay, 2_147_483_647))
+-}
+-
+-function showDelayedUpdatePopup() {
+-	const update = availableUpdate.value
+-	if (!update) {
+-		return
+-	}
+-
+-	const stage = getCurrentUpdatePromptStage()
+-	const nextPopupTime = getNextAppUpdatePopupTime(update.version, stage)
+-	if (nextPopupTime === null) {
+-		return
+-	}
+-
+-	if (Date.now() < nextPopupTime) {
+-		scheduleDelayedUpdatePopup()
+-		return
+-	}
+-
+-	if (metered.value && !finishedDownloading.value) {
++async function checkForUpdate() {
++	if (downloading.value || finishedDownloading.value || restarting.value) return
++	try {
++		const update = await invoke('plugin:updater|check', { timeout: 15000 })
++		if (!update || update.version === availableUpdate.value?.version) return
++		availableUpdate.value = update
+ 		addPopupNotification({
+ 			contentType: 'standard',
+ 			title: formatMessage(updatePopupMessages.updateAvailable),
+-			text: formatMessage(updatePopupMessages.meteredBody, { version: update.version }),
++			text: formatMessage(updatePopupMessages.body, { version: update.version }),
+ 			type: 'info',
+ 			autoCloseMs: null,
+-			buttons: [
+-				{
+-					label: formatMessage(updatePopupMessages.download, {
+-						size: formatBytes(updateSize.value ?? 0),
+-					}),
+-					action: () => downloadAvailableAppUpdate(),
+-					color: 'brand',
+-				},
+-				{
+-					label: formatMessage(updatePopupMessages.changelog),
+-					action: () => openAppUpdateChangelog(),
+-					keepOpen: true,
+-				},
+-			],
+-		})
+-	} else if (finishedDownloading.value) {
+-		addPopupNotification({
+-			contentType: 'standard',
+-			title: formatMessage(updatePopupMessages.downloadComplete),
+-			text: formatMessage(updatePopupMessages.downloadedBody, {
+-				version: update.version,
+-			}),
+-			type: 'success',
+-			autoCloseMs: null,
+-			buttons: [
+-				{
+-					label: formatMessage(updatePopupMessages.reload),
+-					action: () => installAvailableAppUpdate(),
+-					color: 'brand',
+-				},
+-				{
+-					label: formatMessage(updatePopupMessages.changelog),
+-					action: () => openAppUpdateChangelog(),
+-					keepOpen: true,
+-				},
+-			],
++			buttons: [{
++				label: formatMessage(updatePopupMessages.install),
++				action: () => downloadAvailableAppUpdate(),
++				color: 'brand',
++			}],
+ 		})
+-	} else {
+-		scheduleDelayedUpdatePopup()
+-		return
++	} catch (error) {
++		console.warn('HM Launch update check failed', error)
+ 	}
+-
+-	markAppUpdatePopupShown(update.version, stage)
+ }
+ 
+ async function downloadAvailableUpdate() {
+-	return downloadUpdate(availableUpdate.value)
+-}
+-
+-async function downloadUpdate(versionToDownload) {
+-	if (!versionToDownload) {
+-		handleError(formatMessage(messages.updateDownloadMissingVersion))
+-		return
+-	}
+-
+-	if (downloading.value || appUpdateDownload.progress.value !== 0) {
+-		console.error(`Update ${versionToDownload.version} already downloading`)
+-		return
+-	}
+-
+-	console.log(`Downloading update ${versionToDownload.version}`)
++	const update = availableUpdate.value
++	if (!update || downloading.value || restarting.value) return
++	if (finishedDownloading.value) return installUpdate()
+ 	downloading.value = true
+-
+ 	try {
+-		enqueueUpdateForInstallation(versionToDownload.rid)
+-			.then(() => {
+-				downloading.value = false
+-				finishedDownloading.value = true
+-				unlistenUpdateDownload?.()
+-				unlistenUpdateDownload = null
+-				console.log('Finished downloading!')
+-				markAppUpdateActionable(versionToDownload.version, 'downloaded')
+-				scheduleDelayedUpdatePopup()
+-			})
+-			.catch((e) => {
+-				downloading.value = false
+-				appUpdateDownload.progress.value = 0
+-				handleError(e)
+-			})
+ 		unlistenUpdateDownload = await subscribeToDownloadProgress(
+ 			appEvents,
+ 			appUpdateDownload,
+-			versionToDownload.version,
++			update.version,
+ 		)
+-	} catch (e) {
+-		downloading.value = false
++		await enqueueUpdateForInstallation(update.rid)
++		finishedDownloading.value = true
++		await installUpdate()
++	} catch (error) {
+ 		appUpdateDownload.progress.value = 0
+-		handleError(e)
++		handleError(error)
++	} finally {
++		downloading.value = false
++		unlistenUpdateDownload?.()
++		unlistenUpdateDownload = null
+ 	}
+ }
+ 
+@@ -1644,7 +1518,7 @@ async function installUpdate() {
+ setAppUpdateActions({
+ 	download: downloadAvailableUpdate,
+ 	install: installUpdate,
+-	changelog: () => openUrl('https://modrinth.com/news/changelog?filter=app'),
++	changelog: () => openUrl('https://github.com/HMLabs-Gaming/hm-launch/releases/latest'),
+ })
+ 
+ async function openModrinthProjectLinkInApp(parsed) {
+diff --git a/apps/app-frontend/src/components/ui/app-update-button/index.vue b/apps/app-frontend/src/components/ui/app-update-button/index.vue
+index c9d93a5d801ed48cc5a89ae27bb8f46d7253dc65..da216e79ae6fa3fc6bb736c53840dcd6cae26478 100644
+--- a/apps/app-frontend/src/components/ui/app-update-button/index.vue
++++ b/apps/app-frontend/src/components/ui/app-update-button/index.vue
+@@ -39,7 +39,7 @@ const { formatMessage } = useVIntl()
+ const messages = defineMessages({
+ 	update: {
+ 		id: 'app.action-bar.update',
+-		defaultMessage: 'Update',
++		defaultMessage: 'Install update',
+ 	},
+ 	downloadingUpdate: {
+ 		id: 'app.action-bar.downloading-update',
+diff --git a/apps/app-frontend/src/locales/en-US/index.json b/apps/app-frontend/src/locales/en-US/index.json
+index 90de6511bf42d0831b2572f738d23021436dc702..afae721beafd1f22f920444237cfe64cfe7410ac 100644
+--- a/apps/app-frontend/src/locales/en-US/index.json
++++ b/apps/app-frontend/src/locales/en-US/index.json
+@@ -117,7 +117,7 @@
+     "message": "Stop instance"
+   },
+   "app.action-bar.update": {
+-    "message": "Update"
++    "message": "Install update"
+   },
+   "app.action-bar.view-active-downloads": {
+     "message": "View active downloads"
+@@ -3773,23 +3773,11 @@
+   "app.synced-packs.resource-packs.title": {
+     "message": "Synced resource packs"
+   },
+-  "app.update-popup.body.download-complete": {
+-    "message": "HM Launch v{version} has finished downloading. Reload to update now, or automatically when you close Modrinth App."
++  "app.update-popup.body": {
++    "message": "HM Launch v{version} is available. Install it now to restart the launcher."
+   },
+-  "app.update-popup.body.metered": {
+-    "message": "HM Launch v{version} is available now! Since you're on a metered network, we didn't automatically download it."
+-  },
+-  "app.update-popup.changelog": {
+-    "message": "Changelog"
+-  },
+-  "app.update-popup.download": {
+-    "message": "Download ({size})"
+-  },
+-  "app.update-popup.download-complete": {
+-    "message": "Download complete"
+-  },
+-  "app.update-popup.reload": {
+-    "message": "Reload to update"
++  "app.update-popup.install": {
++    "message": "Install and restart"
+   },
+   "app.update-popup.title": {
+     "message": "Update available"
+diff --git a/apps/app/capabilities/plugins.json b/apps/app/capabilities/plugins.json
+index 570b70c1ab4d30ad618a1f5bd4081c4a66061581..04b973fc70ca6ac4b171820c2418aa2651d685a3 100644
+--- a/apps/app/capabilities/plugins.json
++++ b/apps/app/capabilities/plugins.json
+@@ -4,6 +4,7 @@
+ 	"local": true,
+ 	"windows": ["main"],
+ 	"permissions": [
++		"updater:allow-check",
+ 		"dialog:allow-open",
+ 		"dialog:allow-confirm",
+ 		"opener:default",
+diff --git a/apps/app/tauri.conf.json b/apps/app/tauri.conf.json
+index b6b60209a6fa03dac8bda639f4e173b805f64b30..493b55d3746497e3a7cc7bc4f964df95fd73815d 100644
+--- a/apps/app/tauri.conf.json
++++ b/apps/app/tauri.conf.json
+@@ -3,6 +3,7 @@
+ 	"build": {
+ 		"beforeDevCommand": "pnpm -w i18n:coverage && pnpm turbo run dev --filter=@modrinth/app-frontend",
+ 		"beforeBuildCommand": "pnpm turbo run build --filter=@modrinth/app-frontend",
++		"features": ["updater"],
+ 		"frontendDist": "../app-frontend/dist",
+ 		"devUrl": "http://localhost:1420"
+ 	},
+@@ -56,6 +57,13 @@
+ 	"version": "0.25.1",
+ 	"mainBinaryName": "HM Launch",
+ 	"identifier": "eu.hmlabs.hmlaunch",
++	"plugins": {
++		"updater": {
++			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZBM0MzNDE5QjM5MjlDQzkKUldUSm5KS3pHVFE4YXZCeG8zdnhycFM3czJyZGVHalVDYzlSN2FZc2ZVUGR6aFJ1clQ5Q1VjdlEK",
++			"endpoints": ["https://github.com/HMLabs-Gaming/hm-launch/releases/latest/download/latest.json"],
++			"windows": { "installMode": "passive" }
++		}
++	},
+ 	"app": {
+ 		"withGlobalTauri": false,
+ 		"macOSPrivateApi": true,

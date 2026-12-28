@@ -7,11 +7,16 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from updater import manifest, verify_signature
 from prepare import BASE, SHA, TAG, require, validate
 
 APP = "modrinth/code"
 FORK = "HMLabs-Gaming/hm-launch"
 FIRST = BASE["tag"] + "-hm.1"
+
+
+def release_tag(tag):
+    return tag + ("-hm.2" if tag == BASE["tag"] else "-hm.1")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -74,7 +79,7 @@ def resolve(tag):
 
 
 def decision(tag, entries, existing_ref, automatic):
-    target = tag + "-hm.1"
+    target = release_tag(tag)
     if any(entry["tag_name"] == target and entry["draft"] is False
            and entry["prerelease"] is False and entry["published_at"] for entry in entries):
         return "skip"
@@ -93,13 +98,13 @@ def plan(automatic=False, dry_run=False):
     if dry_run:
         return tag, sha, "build"
     existing = list(releases(FORK))
-    ref = request(f"/repos/{FORK}/git/ref/tags/{tag}-hm.1", missing_ok=True)
+    ref = request(f"/repos/{FORK}/git/ref/tags/{release_tag(tag)}", missing_ok=True)
     return tag, sha, decision(tag, existing, ref, automatic)
 
 
 def asset_names(tag):
-    version = tag[1:]
-    return [f"hm-launch-{version}-hm.1-windows-x64-setup.exe", f"hm-launch-{version}-hm.1-source.zip",
+    version = release_tag(tag)[1:]
+    return [f"hm-launch-{version}-windows-x64-setup.exe", f"hm-launch-{version}-source.zip",
             "SHA256SUMS.txt", "provenance.json"]
 
 
@@ -126,10 +131,12 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_assets(directory, tag, sha, control, *, preview=False):
+def verify_assets(directory, tag, sha, control, *, preview=False, signed=False):
     validate(tag, sha)
     require(SHA.fullmatch(control) or (preview and control == "local-preview"), "Invalid control SHA")
     names = asset_names(tag)
+    if signed:
+        names += [names[0] + ".sig", "latest.json"]
     require({p.name for p in directory.iterdir()} == set(names), "Unexpected artifact contents")
     require(all((directory / name).is_file() and not (directory / name).is_symlink()
                 for name in names), "Unexpected artifact type")
@@ -138,7 +145,23 @@ def verify_assets(directory, tag, sha, control, *, preview=False):
     provenance = json.loads((directory / names[3]).read_text(encoding="utf-8"))
     require(provenance == {"upstream": APP, "tag": tag, "sha": sha, "control": control,
                            "patches": BASE["patches"]}, "Build provenance mismatch")
+    if signed:
+        signature = (directory / names[4]).read_text().strip()
+        require(json.loads((directory / names[5]).read_text()) ==
+                manifest(tag, release_tag(tag), names[0], signature), "Unexpected update manifest")
+        verify_signature(directory / names[0], signature, tag[1:])
     return names
+
+
+def sign(directory, tag, sha, control):
+    import subprocess
+    names = verify_assets(directory, tag, sha, control)
+    installer = directory / names[0]
+    subprocess.run(["signer/node_modules/.bin/tauri", "signer", "sign", "--app-version", tag[1:], str(installer)],
+                   check=True, stdout=subprocess.DEVNULL)
+    signature = (directory / (names[0] + ".sig")).read_text().strip()
+    (directory / "latest.json").write_text(json.dumps(manifest(tag, release_tag(tag), names[0], signature)) + "\n")
+    verify_assets(directory, tag, sha, control, signed=True)
 
 
 def check_approval(sha, control):
@@ -158,22 +181,22 @@ def check_approval(sha, control):
 
 def publish(directory, tag, sha, control):
     automatic = check_approval(sha, control)
-    names = verify_assets(directory, tag, sha, control)
+    names = verify_assets(directory, tag, sha, control, signed=True)
     check_control(control)
     current = plan(automatic=automatic)
     if current == (tag, sha, "skip"):
         print("Already published or reserved")
         return
     require(current == (tag, sha, "build"), "Upstream release changed during build")
-    target = tag + "-hm.1"
+    target = release_tag(tag)
     notes = (f"Independent HMLabs fork of [Modrinth App {tag}](https://github.com/{APP}/releases/tag/{tag})\n\n"
-             f"Upstream commit {sha} · Build scripts {control}\n\n"
+             f"Upstream commit {sha} Â· Build scripts {control}\n\n"
              "Separate Windows app identity, data and shortcuts. No Modrinth protocol or file associations. "
-             "Advertising, optional app analytics, Sentry, surveys and automatic updates disabled. "
+             "Advertising, optional app analytics, Sentry, surveys disabled. Signed HM Launch updates are available from GitHub. "
              "Modrinth account login uses loopback only. Optional CurseForge support requires an approved key. "
              "The news feed and Modrinth+ promotions have been removed. The Hosting tab and accent color are configurable. "
              "HMLabs supplied the icons. Discover has animated provider tabs. Discord Rich Presence uses HM Launch.\n\n"
-             "Unsigned Windows x64 installer. SmartScreen may warn. "
+             "Windows x64 installer signed for the Tauri updater. No Authenticode certificate. SmartScreen may warn. "
              "The source archive includes the patched tree, build scripts, licenses and notices. "
              "Verify the installer against SHA256SUMS.txt.")
     endpoint = f"/repos/{FORK}/releases"
@@ -194,14 +217,14 @@ def publish(directory, tag, sha, control):
     check_control(control)
     require(not request(f"/repos/{FORK}/git/ref/tags/{target}", missing_ok=True),
             "Release tag appeared during upload")
-    result = request(release_path, "PATCH", {"draft": False})
+    result = request(release_path, "PATCH", {"draft": False, "make_latest": "true"})
     require(result["draft"] is False and result["tag_name"] == target, "Publication not confirmed")
     print(f"Published {target}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["plan", "publish", "verify"])
+    parser.add_argument("action", choices=["plan", "publish", "verify", "sign"])
     parser.add_argument("--automatic", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -217,10 +240,10 @@ if __name__ == "__main__":
         print(f"{tag} {sha} {status}")
         if summary := os.getenv("GITHUB_STEP_SUMMARY"):
             with open(summary, "a", encoding="utf-8") as file:
-                file.write(f"HM Launch {tag}-hm.1 | {status}\n\nUpstream `{sha}`\n\nControl `{os.environ['GITHUB_SHA']}`\n")
+                file.write(f"HM Launch {release_tag(tag)} | {status}\n\nUpstream `{sha}`\n\nControl `{os.environ['GITHUB_SHA']}`\n")
         if output := os.getenv("GITHUB_OUTPUT"):
             with open(output, "a", encoding="utf-8") as file:
                 file.write(f"tag={tag}\nsha={sha}\nstatus={status}\n")
     else:
-        action = publish if args.action == "publish" else verify_assets
+        action = {"publish": publish, "verify": verify_assets, "sign": sign}[args.action]
         action(Path("artifacts").resolve(), os.environ["HM_TAG"], os.environ["HM_SHA"], os.environ["GITHUB_SHA"])

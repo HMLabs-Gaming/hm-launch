@@ -41,14 +41,20 @@ def verify_source(source, tag, sha):
             bundle["icon"] == ["icons/hm-launch.ico"] and
             bundle["windows"] == {"nsis": {"installMode": "currentUser",
                 "installerIcon": "icons/hm-launch.ico", "uninstallerIcon": "icons/hm-launch.ico"}}, "Unexpected installer configuration")
-    require(not config.get("plugins") and not bundle.get("fileAssociations") and
-            not bundle.get("createUpdaterArtifacts") and not config["build"].get("features"),
+    require(config.get("plugins") == {"updater": {
+        "pubkey": text(Path(__file__).resolve().parents[1] / "updater.pub").strip(),
+        "endpoints": ["https://github.com/HMLabs-Gaming/hm-launch/releases/latest/download/latest.json"],
+        "windows": {"installMode": "passive"}}}, "Unexpected updater key or feed")
+    require(not bundle.get("fileAssociations") and
+            not bundle.get("createUpdaterArtifacts") and config["build"].get("features") == ["updater"],
             "Unexpected plugin, association, feature or updater")
     require(not (app / "tauri.windows.conf.json").exists(), "Unexpected Windows override")
     security = config["app"]["security"]
     require(security["capabilities"] == ["core", "plugins"], "Unexpected capabilities")
     markers(app / "tauri.conf.json", forbidden=("ModrinthApp", "modrinth://", "updates.json", "sentry.io", "tally.so"))
-    markers(app / "capabilities/plugins.json", forbidden=("ads:", "deep-link:", "updater:"))
+    markers(app / "capabilities/plugins.json", ('"updater:allow-check"',), ("ads:", "deep-link:"))
+    require([p for p in json.loads(text(app / "capabilities/plugins.json"))["permissions"]
+             if isinstance(p, str) and p.startswith("updater:")] == ["updater:allow-check"], "Unexpected updater grants")
     markers(app / "src/main.rs", ("State::init(app.config().identifier.clone())",
             "on_webview_ready(observe_smoke_requests)", "HM_LAUNCH_CI_SMOKE", "webview-hosts.log",
             "set_large_window_icon(hwnd)", "SendMessageW(hwnd, WM_SETICON, kind", "ICON_BIG",
@@ -66,8 +72,8 @@ def verify_source(source, tag, sha):
     markers(lib / "api/handler.rs", ('strip_prefix("hm-launch://")',), ("modrinth://",))
     markers(ui / "App.vue", ("showAds: ref(false)", "adConsentAvailable: ref(false)",
             'v-if="showHostingTab"\n\t\t\t\tv-tooltip.right="formatMessage(messages.modrinthHosting)"',
-            "appUpdateState.updatesEnabled.value = false", "modrinthAccountMenuOptions", "id: 'add-friend'"),
-            ("init_ads_window", "plugin:updater|check", "SurveyPopup", "modrinth.plus", "upgradeToModrinthPlus", "hasPlus"))
+            "plugin:updater|check", "await enqueueUpdateForInstallation(update.rid)", "modrinthAccountMenuOptions", "id: 'add-friend'"),
+            ("init_ads_window", "SurveyPopup", "modrinth.plus", "upgradeToModrinthPlus", "hasPlus"))
     markers(ui / "pages/User.vue", ('variant="app"',))
     markers(source / "packages/ui/src/layouts/shared/user-profile/layout.vue",
             (':badges="profileBadges"', "badges & ~UserBadge.MIDAS", "props.variant === 'web' &&"))
@@ -133,13 +139,13 @@ def verify_output(source, tag):
             "Wrong bundled icon")
     require(digest(dist / "hm-launch-background.png") == BASE["files"]["apps/app-frontend/public/hm-launch-background.png"],
             "Wrong bundled background icon")
-    required = {"plugin:install|curseforge_search", "plugin:install|curseforge_install",
+    required = {"plugin:updater|check", "plugin:install|curseforge_search", "plugin:install|curseforge_install",
                 "hm-launch.show-hosting-tab", "hm-launch.accent", "plugin:auth|login", "plugin:mr-auth|modrinth_login", "plugin:friends|",
                 '"enable-surveys":!1', "enableSurveys&&"}
     for path in dist.rglob("*.js"):
         data = text(path)
         required = {item for item in required if item not in data}
-        for item in ("plugin:ads|", "ads-window", "sentry.io", "plugin:updater|check",
+        for item in ("plugin:ads|", "ads-window", "sentry.io",
                      "hm-launch.show-news", "news/feed/articles.json", "modrinth.plus", "app.nav.upgrade-to-modrinth-plus",
                      "launcher-files.modrinth.com/updates.json", "modrinth://auth", "analytics.modrinth.com",
                      "cube-light.webp", "modrinth-social-icon", "x-api-key"):

@@ -170,10 +170,51 @@ jobs:
           HM_CANDIDATE_SHA: ${{ steps.candidate.outputs.commit }}
         run: python -B scripts/compatibility.py
 
-  publish:
+  sign:
     needs: [discover, build, compatibility]
     if: >-
       needs.build.result == 'success' && needs.compatibility.result == 'success' &&
+      needs.discover.outputs.status == 'build' &&
+      github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control' &&
+      vars.HM_PUBLISH_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.dry_run == false) ||
+      (github.event_name == 'schedule' && vars.HM_AUTO_PUBLISH == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hm-launch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts
+          digest-mismatch: error
+      - name: Install locked Tauri signer without lifecycle scripts
+        run: npm ci --prefix signer --ignore-scripts --no-audit --no-fund
+      - name: Sign the verified installer and generate the update feed
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.HM_TAURI_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: python -B scripts/release.py sign
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: hm-signed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: [discover, build, compatibility, sign]
+    if: >-
+      needs.sign.result == 'success' && needs.compatibility.result == 'success' &&
       needs.discover.outputs.status == 'build' &&
       github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control' &&
       vars.HM_PUBLISH_ENABLED == 'true' &&
@@ -193,7 +234,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: hm-launch-${{ github.run_id }}-${{ github.run_attempt }}
+          name: hm-signed-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts
           digest-mismatch: error
       - name: Recheck the upstream reference, release state and payload digests
@@ -207,7 +248,7 @@ jobs:
         run: python -B scripts/release.py publish
 
   failure:
-    needs: [discover, build, compatibility, retest, publish]
+    needs: [discover, build, compatibility, retest, sign, publish]
     if: failure()
     runs-on: ubuntu-latest
     permissions: {}
