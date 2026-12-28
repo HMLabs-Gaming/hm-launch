@@ -97,10 +97,33 @@ jobs:
           retention-days: 7
           compression-level: 0
 
-  publish:
+  compatibility:
     needs: [discover, build]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hm-launch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts
+          digest-mismatch: error
+      - name: Test installation and removal alongside the official app on a disposable runner
+        run: python -B scripts/compatibility.py
+
+  publish:
+    needs: [discover, build, compatibility]
     if: >-
-      needs.build.result == 'success' && needs.discover.outputs.status == 'build' &&
+      needs.build.result == 'success' && needs.compatibility.result == 'success' &&
+      needs.discover.outputs.status == 'build' &&
       github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control' &&
       vars.HM_PUBLISH_ENABLED == 'true' &&
       ((github.event_name == 'workflow_dispatch' && inputs.dry_run == false) ||
@@ -133,7 +156,7 @@ jobs:
         run: python -B scripts/release.py publish
 
   failure:
-    needs: [discover, build, publish]
+    needs: [discover, build, compatibility, publish]
     if: failure()
     runs-on: ubuntu-latest
     permissions: {}

@@ -14,7 +14,7 @@ from prepare import require
 from verify import TARGET
 
 
-def main_window(pid):
+def main_window(pid, expected_title="HM Launch"):
     user32 = ctypes.windll.user32
     windows = []
     callback = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
@@ -26,7 +26,7 @@ def main_window(pid):
         if owner.value == pid and user32.IsWindowVisible(hwnd):
             title = ctypes.create_unicode_buffer(256)
             user32.GetWindowTextW(hwnd, title, len(title))
-            if title.value == "HM Launch":
+            if title.value == expected_title:
                 windows.append(hwnd)
         return 1
 
