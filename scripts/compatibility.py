@@ -100,7 +100,15 @@ def run():
     if os.getenv("HM_CANDIDATE_SHA"):
         with zipfile.ZipFile(Path("artifacts", names[1])) as source:
             icon = source.read("source/apps/app/icons/hm-launch.ico")
-        smoke(None, installed=hm / "HM Launch.exe", icon=icon)
+        try:
+            smoke(None, installed=hm / "HM Launch.exe", icon=icon)
+        finally:
+            check_removal(setup, hm, hm_data, original_exe, original_hash, original_key, original_data, initial)
+    else:
+        check_removal(setup, hm, hm_data, original_exe, original_hash, original_key, original_data, initial)
+
+
+def check_removal(setup, hm, hm_data, original_exe, original_hash, original_key, original_data, initial):
     install(setup)
     require(associations() == initial and (hm_data / "app.db").is_file(), "Repair changed data or associations")
     install(hm / "uninstall.exe")

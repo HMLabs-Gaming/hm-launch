@@ -3,6 +3,7 @@ import ctypes
 import os
 import re
 import socket
+import winreg
 import sqlite3
 import subprocess
 import sys
@@ -68,7 +69,19 @@ def run(source, installed=None, icon=None):
             listener.bind(("127.0.0.1", 0))
             port = listener.getsockname()[1]
         env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={port}"
-    process = subprocess.Popen([str(exe)], cwd=root, env=env)
+    if runner:
+        key_path = r"Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+            require(winreg.QueryInfoKey(key)[1] == 0, "Existing WebView2 policy, refusing to override")
+            winreg.SetValueEx(key, exe.name, 0, winreg.REG_SZ, env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"))
+        try:
+            process = subprocess.Popen([str(exe)], cwd=root, env=env)
+            time.sleep(3)
+        finally:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
+                winreg.DeleteValue(key, exe.name)
+    else:
+        process = subprocess.Popen([str(exe)], cwd=root, env=env)
     try:
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
