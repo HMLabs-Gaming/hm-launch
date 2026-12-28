@@ -1,0 +1,376 @@
+diff --git a/apps/app-frontend/index.html b/apps/app-frontend/index.html
+index 00ed333ccce0e7533c08a2073e6b281b9c308571..0cec15e2aa00cef37f1ca0886712c5a36042d44d 100644
+--- a/apps/app-frontend/index.html
++++ b/apps/app-frontend/index.html
+@@ -2,7 +2,7 @@
+ <html lang="en" class="dark-mode">
+ 	<head>
+ 		<meta charset="UTF-8" />
+-		<link rel="icon" type="image/png" href="/hm-launch.png" />
++		<link rel="icon" type="image/png" href="/hm-launch-background.png" />
+ 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+ 		<title>HM Launch</title>
+ 
+diff --git a/apps/app-frontend/public/hm-launch-background.png b/apps/app-frontend/public/hm-launch-background.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..19e511be6470d169606b7511aac22ae79d13ed66
+GIT binary patch
+literal 6688
+zcmeHMdr(tX8pp>L)(0sfQqdR&W!PbHuY)L1#0-{HSro*=rV1o>ZAC>vK$h^lEvzDo
+zfJG&OC>2EnR-z&VFdCJYC`dKLXpvW9KnMf^1oF7KXV0Zt|ES}Pok{w~b|y3D<jXzh
+ze&6r>&hPuqN!nJQjq~SN%`q}En(wvAbDNRTOxT@iWI{CYR-aulGFsg4<>}$inlXH5
+z)(<PT=QJunj6CChOL3(4uJQvNRj)sLkDbf;JLjC^Y8$!wU)+6hmr~tAg`Avi)q|yF
+z<+X!=oJ=&OWjNL5jcNHGrq|&7fyA#lQ5Y!<0G0!)eBja*90B{Htu=$CAboJTkAf0{
+zRk#t~LQSSgRjvU?d!~6-3bOQLdJsU@aSG2aMv}ikqUM4Kd7{{rF}o`;3VIeg?ODL!
+z1)p&nRt>@m#3k4uv$HXM=W93D=*K5Lhx~!lUk-{Ef_Xm;#hNXRZ;$4gRLMR<l63<|
+zE$?327~GWJgGnBZ*^Ktyfj~}uR<sZ<9Qv)?BJ3q?^ax+|m}kNmulF9eQFW%Ht!O?o
+zQNZb=t-_z5g|nhmLn*~H>9WYd>w0KcBmS9QR<7Y6Ay%F`ImMqShCV8Sne1un2ZHmP
+z2|%EVI<B-wl3UOCj`3ggwc5p+1!=VLv1Tk+Vq2t5KXF|n7LD1kD#K%aadte>FlO^L
+zmzb@;aL{u$JvdqjV?jL+!Up!iM*WziQ01>UmGMj#iO3S_Bd1J^9Y}GAHEXF_^s|k&
+zs#Pwf^(gD1H-W_7L6?-=epw0OmAG}M0+*N<lk*r0MZB3H0`Cg}kU@XFEtA3UGDZ?8
+zZ{r%jd6gKu#-QX_ePgc}t@)~^kM<+7dzzc}^k5~mZn&-b6p-SYV*J~m-6iBp_nVjf
+zLkB{Vx^t{B?-kK*bIUcpf?)@i+2%F-$C143vhp}nf4JLf7Dgjc?jZZJG&)I@Qawm*
+zm0_dC3LBM@i`C{^fougbQkV;$UTaW5n;lP-E&E|hhNVZzVYst=Jqh}p=$xD=ju6hm
+z8nSRxB$=Kd5)o!|Gl)3kt`eBtou+UApy<bRstjj-ud?*=n+p~QdrH9!|K%*RO-Iq(
+z)&RhSlm%H<oezWB_!k{CB5fK;S_*6#BX-ndmUqK>oz7L#JN&P)vYWZta2o4h=Qcf;
+zKv2a%(x7)@iA=>l<d!Z{_mafaqr)NVhD(B!1%1BgsB^3t@17e!a|7lL-ClnZx_xV$
+zdo11?w-t21kerVYf-wDv!~3*{V5#djeFuC|E4mI*gix_Ss0ng1v#k9d<o6OiulYNs
+zhcqx2{P!uFmxDGBwLc9_?A8(qKa4Y8N2yQmiRqGbi26w?_GUDmBQmG!NVNCGryoQi
+z_nfa+c7!E<O4soxEU6kd2-@T@<HDm)%QfhChDua#73)C&Am6yGY~V<l*Q@2vLKFJ6
+z5EW3zdpdQCiX?Z(caQAoib_M9C#I(2U=A~!g1_B&_H<q9lh5hQAuHVWjB`Q4bmC08
+zvA0&Ym`f;k7^*hs!=k0AyHBWTIEFS8QH<KCQb?Mvx(;L%$;EruQ!;{-lq0_jz$sfK
+ztfm8P@ZET-T2`Q$#h8sKb2yG2I}QrLR{ap|ebn|Zk9)kQf|KQ5$NyS;K7=8ab!QL<
+zKHB8I?y++`6Z};jx)baTQL{H^xykCjE5pC}J)G2xtTL@T%k6H2l}Ev(GgZ40?iFz>
+zbMLi^<^Ujk%V9$;>Sc^yeC76fjT6Y;mBo`=+!mA7>`h{LmeKf*K46ajtxC<to;T@U
+z71?z{Xyfj=Qs!a&&!zT%PDB0vvagqTFuZVqnD+4oF>{3ikl!I<dNKK_`QC07n$a&X
+z?@a3C5w`Xox0ku_Zu-toj>OA(DQH?Nk)Ru>*jPb2`g~W{sB~>+xB`h)BT4a&Fs6oL
+zyj?Dli<yq@Qr^^4tlLuxs%&uE!9s^P{KB)`W+KhoJS<TZu0sCf2#d+~Kha>|@8h81
+z38kMmO2I8}UtT|vT-5BLbwe!=6D9){$bbg#Gj=}>tOZV;iTz|)2?3w1#5%UjxgRqg
+z*zJxa^EE>S&*KNT<F=BnY%l`3#oiTIK<!~V=68u{)+Ox^(2qNaaXUJBBbKZ2(E02f
+z*|>3#5?OAj8pR&OsCS;mCmDE3P(ou7kqgAs`;E#bhJ0>U4(e5+ycD>s9zEW|lVx_m
+z>fUmwp-W}4kEtd-32%utgS64TeB8-aks?)gTxpR7@L0DNZz~)_zx+v-2CQRU97by3
+z@K<w?nO>DL6)F1)JR>3P`=b~kWKj8!e$$+(ATf2*GE;`HLBpos+QVB~%;&R#wbr*=
+z2h#{dV4}&H(d*rH4)r=2DQV@7QtA(ihPf~yaxGB--Tx@CF5*Dx96FJd@XQ^;gpaIW
+zNfKekirNTa`oA9pAcZ&B=D=ftX*mB5dVF9{4^5zS2Oj&Qgup2M?3TkSPV^y>T!YO3
+z9%BcGrS*nXIHCyPg$bxHn$Y9<Ow|Pvn1QF9+@9FLVcFrf*<sZKyBV`%IwRcZI@vAN
+z8J-O?^DxT{8)(vP3iQQ{x8nl`YVuShakQiqeB=*B?)%Bd_u*8LL=quwTjY-9C9Q?O
+zIW4iPQe{=3GIiBbxZK7msf_{PrhX0u?+{X0AWn^+7Qm|w%Ef4f9c8=@^Y#~8@G&wx
+zrK5r^SW}HQ(@j+{crAQl3}b5rS-_9`lIe&IcP={tte2fA!$lWhxjv(cWQ?a&zj|Um
+z(#u>>Ia-+8+J}Lw(fd+CWV~;!b8#bo#gxbi7N2bf)4=IN<HcgTd<nDg$AUz0mV(l6
+zaeIQyG7E~4WMECPEi%3XJo65jqsM@YL?VyML;do8Ic|P3!cnuotW{0Lj4{L3Ge;>Q
+z+B^xyzDXD;c2iHEK_%i_y#rIdnEa-%8RFx_uJCdWs>liu;gc}17Tz$31xeY!MPS~h
+zpxp0+_0&q@LWO?{=A<T9K<C1s#no+S{x}-F1Vr$-#3Nb*@~d1^@KxMcEc99!0_K5;
+zOLhhQ&;`zUqD)=QifKUeD^SfLTmrkWs$qU+s1!-i0~Ai4oD1O!K<3#Oy?L>le$wKb
+j>GgDL_5VISwtSa)(uQgmay$Iz$H<H3<5|98XY&65tVwjW
+
+literal 0
+HcmV?d00001
+
+diff --git a/apps/app-frontend/public/hm-launch.png b/apps/app-frontend/public/hm-launch.png
+index 81a3f1bd48f73e8309f004321774dafc5b6a8c75..b070b4c4d2f3f98f0d1d689c886441ca974391e8 100644
+GIT binary patch
+literal 23533
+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
+
+literal 2183
+zcmeHJeM}Q)7=Nz4wnuH@P*Ef(2W*%~7K-kJ6omt;*kl7{*f7~xJA^T2qUexTrOg#k
+z(J8vQOr2lMO(5ISvblvsv^|Cs!`zq>qjiH;Vd4k0;0G0s+8uY-%&$N8=l)poCT*YJ
+z@A*CN{od!^r`vL~vy}2EIRGfN%QVXY5cVqqn3Vl^dtK9e09dwGlaXgUICSwfYrh6x
+z@~-#jz+ly1&8t4E+V^7NZY(44X+iP8&f2773%;4h^mi}vru@{kS7-Li^NM}uYh9jn
+zym`;cD^Al@a(-6Fab~$?d-TOF&lFT$mY3R^q_}bRV{?TLS6Sjm2JO@JQ?ojqrf|Aw
+zM@(ehh`2r3tWP-;rs#NJxf+?SitdwbSvf(Mp%A%407alU!-5#7B3UpVX#Hd+Ky^6i
+zRcvM!P;HYS0@7fn0J51&|0OsnJ6ZGb%+oUWu5?Fl=W55-c8CAr{TUUmK*8$PL-wtJ
+zro4GCg4+0wD-%S~iQ{r|k!?*ZAaxNYN&VqVEjR@o+wBI4-nT-n_G1WE_U(;CSbxx5
+zBV?+x(}S6_8)NuPuY$I=mEYYU5$I!SHiDNVTmum(L4SAD2K~&*Do*26D&*{H*z?P*
+zAaLSfhOigw)4{ZGs&PyA&wX+c?p|>|AMPx)2DQ7M4jz%yJ$*Ob!=VCuU370yyRJPI
+zBdL{3bjaDYMj5wLrU*Pyx%YhmRG^PK0&{r>M9l$zx<z<qzc&!VZPwe3Jh)do&%w+M
+z=X??oAWgoU4=7DYncid^G0x$HTjSwK)P?T8nG{mJ?|LGL^mw&NLV}{O*;^piV)P+%
+zDYqF{0b(?~YI|shn%rW%yOQVF0HZP#qo+P3QpLkHx~bgm3?*O<y>-qjC$TrA$-fFk
+z<rGAo*1K9|-^WAF_%YrZgUmhH^xMP3&k{8i5;;=+R-K3weI*ubp|?A|*t0|%rFS$?
+zF+Q}EJDmp9UD9`A+=O6XbP^3?d|@4eLv`dJ(@$1Z=0j%F{Mu5x7BLPuj8(2|;e5Gg
+zi2y`Z+h)%R>#u|7#)kM7YLK`cjuFoS2~jhT_v!aSyc-7ur`qzAbYj=Zap&}Owgh6l
+zyT2rD@AbLBI{xTtJi^>6S?)(kK;72|5||K*wJx~m(YEq0H$tzeLc)nm3UiBNkkGry
+z{Cp6&ylCHQj8s1Qvpj@$8k%kdYjUZR;%uouH|32^qp0)cnef3_2uZ)Mj)fm5(E78i
+zF%1e0^e*NsOHdZ&uV8!Q%y@!Q1J-!%o!BFdgG+q-XvN{wZN3kFuq>Pv!CEw8FJ*(P
+zf<cUaiF0wy6%utv@kh3nFvyBqT(f!3X$wYg;5pY=&cYx^RK~aB0rl?G!cY2rr99^r
+z%ZcVW>j_a=DA%qB)HssDUkyWPyFKP9T=WkU(c_=Naa$Pj1oHx~;Iowb-r{R}#5X;{
+zjnN~!&?DR<tzloa3b#u|%rb*xGxrw#FZ>_0B0mAZv-qD;^XzFN3@HITH{x^pr^3rS
+zbwKTZ912dM07{}%Ti;C3&k#o0L=wb-VvYk~0nSc8my*Jux+4kbVW<U_ae}3VJrQF0
+zF)Y7bOo(Xr$VZ^6oZvzjw09(l=;0?q0q=1pj?zYNEAbtJX(<=jIWAJK<L5a2x_{74
+z*2nQfzNoIW#J5?T>OAFmaGVK4D>qd4Fk{ZKDY1DypBuVbZ0sKl&@Rc=STprie*-BT
+BUaJ5A
+
+diff --git a/apps/app-frontend/src/app/shell/title-bar/index.vue b/apps/app-frontend/src/app/shell/title-bar/index.vue
+index 2b37fa92c780e406d7a841dd3c377bbf7c6822d1..47580fb85b771d21b1233155ede9027d5123efa4 100644
+--- a/apps/app-frontend/src/app/shell/title-bar/index.vue
++++ b/apps/app-frontend/src/app/shell/title-bar/index.vue
+@@ -34,7 +34,7 @@ const messages = defineMessages({
+ 	>
+ 		<div data-tauri-drag-region class="flex min-w-0 flex-1 items-center overflow-hidden p-2">
+ 			<span class="flex items-center gap-2 font-bold text-contrast pointer-events-none">
+-				<img src="/hm-launch.png" alt="" class="h-6 w-6" />
++				<img src="/hm-launch.png" alt="" class="h-6 w-6 [image-rendering:pixelated]" />
+ 				HM Launch
+ 			</span>
+ 			<div data-tauri-drag-region class="ml-2 flex shrink-0 items-center gap-2">
+diff --git a/apps/app-frontend/src/components/ui/SplashScreen.vue b/apps/app-frontend/src/components/ui/SplashScreen.vue
+index 141150216de076e40ea7a793af0f79d28733856e..e3217eeb07c4633b9d0dbd559f3d6475f4bb96f7 100644
+--- a/apps/app-frontend/src/components/ui/SplashScreen.vue
++++ b/apps/app-frontend/src/components/ui/SplashScreen.vue
+@@ -3,14 +3,13 @@
+ 		<div v-if="!doneLoading" class="splash-screen" :class="`${theme.active}-mode`">
+ 			<div class="app-logo-wrapper" data-tauri-drag-region>
+ 				<div class="app-logo">
+-					<img src="/hm-launch.png" alt="" class="h-9 w-9" />
++					<img src="/hm-launch.png" alt="" class="h-9 w-9 [image-rendering:pixelated]" />
+ 					HM Launch
+ 				</div>
+ 				<ProgressBar class="loading-bar" :progress="progress" />
+ 				<span v-if="message" class="text-secondary">{{ message }}</span>
+ 			</div>
+ 			<div class="gradient-bg" data-tauri-drag-region></div>
+-			<div class="cube-bg"></div>
+ 			<div class="base-bg"></div>
+ 		</div>
+ 	</Transition>
+@@ -111,11 +110,6 @@ useAppEvent('loading', (e) => {
+ 	inset: 0;
+ 	z-index: 10000;
+ 
+-	--splash-cube-image: url('@/assets/loading/cube.png');
+-
+-	&.light-mode {
+-		--splash-cube-image: url('@/assets/loading/cube-light.webp');
+-	}
+ }
+ 
+ .splash-fade-leave-active {
+@@ -166,30 +160,6 @@ useAppEvent('loading', (e) => {
+ 	z-index: 9997;
+ }
+ 
+-.cube-bg {
+-	position: absolute;
+-
+-	left: 50%;
+-	top: 50%;
+-	transform: translate(-50%, -50%);
+-
+-	width: 180vw;
+-	height: 180vh;
+-	background-color: var(--color-bg);
+-
+-	z-index: 9996;
+-
+-	&::after {
+-		content: '';
+-		position: absolute;
+-		inset: 0;
+-		background: var(--splash-cube-image) center no-repeat;
+-		background-size: contain;
+-		opacity: var(--splash-cube-opacity);
+-		mix-blend-mode: var(--splash-cube-blend);
+-	}
+-}
+-
+ .base-bg {
+ 	position: absolute;
+ 	top: 0;
+diff --git a/apps/app-frontend/src/features/library/pages/library-page/components/WelcomeScreen.vue b/apps/app-frontend/src/features/library/pages/library-page/components/WelcomeScreen.vue
+index e7480292d52c1aa857a56e4ce6cf54808b693c51..daf4c9e65020726031dbdc04a84cf478ee60f948 100644
+--- a/apps/app-frontend/src/features/library/pages/library-page/components/WelcomeScreen.vue
++++ b/apps/app-frontend/src/features/library/pages/library-page/components/WelcomeScreen.vue
+@@ -3,7 +3,6 @@ import { ImportIcon, PlusIcon } from '@modrinth/assets'
+ import { Button, defineMessages, IntlFormatted, useVIntl } from '@modrinth/ui'
+ import { useEventListener, useOnline } from '@vueuse/core'
+ 
+-import modrinthSocialIcon from '@/assets/welcome/modrinth-social-icon.png'
+ import { injectInstanceCreation } from '@/features/instances/instance-creation-context'
+ 
+ const instanceCreation = injectInstanceCreation()
+@@ -13,8 +12,8 @@ const { formatMessage } = useVIntl()
+ 
+ const messages = defineMessages({
+ 	welcomeTitle: {
+-		id: 'app.welcome-screen.title',
+-		defaultMessage: 'Welcome to Modrinth',
++		id: 'app.welcome-screen.hm-launch-title',
++		defaultMessage: 'Welcome to HM Launch',
+ 	},
+ 	welcomeDescription: {
+ 		id: 'app.welcome-screen.description',
+@@ -68,7 +67,7 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+ 					aria-hidden="true"
+ 				/>
+ 				<div class="size-[6.25rem]">
+-					<img :src="modrinthSocialIcon" alt="" class="pointer-events-none size-full" />
++					<img src="/hm-launch.png" alt="" class="pointer-events-none size-full [image-rendering:pixelated]" />
+ 				</div>
+ 				<div class="flex flex-col items-center gap-2">
+ 					<h1 class="m-0 flex items-center gap-2 text-2xl font-semibold leading-8 text-contrast">
+diff --git a/apps/app-frontend/src/features/settings/app-settings-modal/index.vue b/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
+index dc5c2d282a0d4c5773ffc3bdafcf3cbcaede5067..a9bb1639ceade879dfdc24d12ee9cd8627c78edf 100644
+--- a/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
++++ b/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
+@@ -7,7 +7,6 @@ import {
+ 	HeartHandshakeIcon,
+ 	LanguagesIcon,
+ 	LightBulbIcon,
+-	ModrinthIcon,
+ 	PaintbrushIcon,
+ 	RefreshCwIcon,
+ 	Settings2Icon,
+@@ -320,7 +319,7 @@ const messages = defineMessages({
+ 		defaultMessage: 'Downloading v{version}',
+ 	},
+ 	appVersion: {
+-		id: 'app.settings.app-version',
++		id: 'app.settings.hm-launch-version',
+ 		defaultMessage: 'HM Launch {version} · Independent fork of Modrinth App',
+ 	},
+ 	macos: {
+@@ -361,7 +360,7 @@ const messages = defineMessages({
+ 						}"
+ 						@click="devModeCount"
+ 					>
+-						<ModrinthIcon aria-hidden="true" class="w-6 h-6" />
++						<img src="/hm-launch.png" alt="" class="w-6 h-6 [image-rendering:pixelated]" />
+ 					</button>
+ 					<div v-if="appInfo" class="max-w-[200px]">
+ 						<p class="m-0">
+diff --git a/apps/app/icons/hm-launch.ico b/apps/app/icons/hm-launch.ico
+index f3b167da80fde8d0e27b02936f6222cf938923e2..c8c0c0903622bd5306a61a3384d256f6bc4ca233 100644
+GIT binary patch
+literal 4469
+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
+
+literal 2205
+zcmeHJeM}Q)7=Nz4wnuH@P(dUp2W*%~7K-kJ6omspY_fqfY?y4U9l{thQFKVF(&h@N
+z=oH;trq0i~31nMZHn)(7w#RT{m>W}Kv~JKUO#FZr{Gh^7yX)OG^XrfOxj)vvO|Q@M
+zdw$PzzxTQKDFDL011|&!*n$B>ve#Re=H)8o(Q@`usacY}EZ_}%Fe&@>_S)w60I)nw
+zc4mR$!0^S_ECbni&bywYgF`icwXFQCX77u|yRc0Er$wcMJL;2<&HrXDGtjfplloKl
+z9<9kIFDUhzu64UJ@Rr>xt~iWW$$7b*$C+j3Z7~<S-BVC?ML}9yvf{?sk4;rtTxCue
+z9kNZ=P0j6c7{lq3?Xgh}qvDPflP>j4n4<H6`D#>#DyCnydBr4MfkM=F!6^d88P<t`
+zDvEU`0Idr|0@Q|sPQ^y%0@WUHA|MS$3Qjh1@xOEiXahMPk321N?aZ+Eb*-|0ZL|9x
+z-jA$u`ioYz9kgu$H1*AU5!8lvoLL}>Nt%$83$3f;0BMLYN{$@5)QVHkxy`1R=)B9-
+zY9EGR72n=Sf^`Q>bwZ>%FC!Q^t0|U`^eAXcd*$8r5&=G*ZY6k1!Z{d$67+XRtuVlx
+ztl>CLr9uAA#@)Zn3_4C6$P{X^JZ(%5r<ykR{M;`W;jZQ93*pWJOOU(!Y2#rz-P?cD
+zH4-YI*T(b(xf?ptFp^r4qeafHG03<|nG$eEFTL;eqXK-)?w`XeAZqdZGR(p~`#k;-
+zu2@eG^59<mTst!-oYP4}fHdWDA)quNW%^QZ#4wv9ZcBi}(HDC9XHZD(-s?#q(&4p6
+z2?>hg7Eh5_gV6^~<y<k&BE+D7)%wr|bxTX}o@yRr1&qp6jGg+BNE46LX{U14>C3<p
+zdh47=PGWCJQ+^ea$|;CCt#h`?zE6PsiDSGpdYNme`L~CMo<(XbCi11aEm{#r`br#F
+zLvMF^uxF7rN$+Gs)x_{(Zg(0{S6Tmw2_u4i(M2?l^NF<x4z*E3%m7(cT?kpt^XkiO
+z8pJSYH`F-ug#G32B?1steY-6`Y@h+28z1Ids8Qmw+eh8=B}Cm^UZ>xS@g5uyoN6yn
+z(n;MXCmho=*c6E2?!L10J=f;|tN5d<=`eGvY?%)w0d-v;Ok_eRR=VJ#$J#5u+yH&X
+zDhWptAm$c_Afa!g>G`1J^1{8VFjD#G&&m+mp>Mts%*llY$k|kXZY&s^Mp5T0v*3gA
+z5R!gh9S1*7qDRiM!Za$fp>Gi<S)#I}a5>u>XC@Mr*<eZFo{8Pkc(}y3k479$-RAq?
+z2lIlN5v)X`wsO|EGHAr;mpBzyUm;OfG{0qQ2)(Sd)j5mDoHk?hdLDC)#ViP7L=}81
+z?pN<hEB<7_Th3!{v6vVhvyKo|gmUe=UyUQF{LwI+zRPWz!dd??61~1i4%^C*Czuy_
+z2Cuo&`xc+uExzd%PK;jJg<jztX$$+RO*mbuVwdRco4BXwf8zh36orWZ?nVEMnrBZF
+zVMqzibE95|Zz{aJLkrZt$6diG<VQ)AYVV%`x=3M^O(sJ;C}!IM=Hu-2b1EqeYCDsG
+z9)WsL875g+*b^oeAIsu9#Ds`;jeZ2G>PgOoK}Tn@h#q;u<o6tB;weqc)-vxgn3j5h
+zo#P_)T7Hhxult5<<dJxO$d@#fmw7jd(;TPl4~{coX!ZKqUS`}eJ|(W8_j7%BtCjtO
+N0h*k=Y)h7|=5N_PUvmHe
+
+diff --git a/apps/app/tauri.conf.json b/apps/app/tauri.conf.json
+index 9ef17c6d58766e3435ff7c6976f1932bd740e07b..b6b60209a6fa03dac8bda639f4e173b805f64b30 100644
+--- a/apps/app/tauri.conf.json
++++ b/apps/app/tauri.conf.json
+@@ -16,7 +16,9 @@
+ 		"icon": ["icons/hm-launch.ico"],
+ 		"windows": {
+ 			"nsis": {
+-				"installMode": "currentUser"
++				"installMode": "currentUser",
++				"installerIcon": "icons/hm-launch.ico",
++				"uninstallerIcon": "icons/hm-launch.ico"
+ 			}
+ 		},
+ 		"longDescription": "",

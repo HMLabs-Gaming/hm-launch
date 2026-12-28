@@ -1,0 +1,1992 @@
+diff --git a/apps/app-frontend/index.html b/apps/app-frontend/index.html
+index e5e4044d0d1e85d5584015d8153a238d18dd12ee..00ed333ccce0e7533c08a2073e6b281b9c308571 100644
+--- a/apps/app-frontend/index.html
++++ b/apps/app-frontend/index.html
+@@ -2,16 +2,15 @@
+ <html lang="en" class="dark-mode">
+ 	<head>
+ 		<meta charset="UTF-8" />
+-		<link rel="icon" type="image/svg+xml" href="/vite.svg" />
++		<link rel="icon" type="image/png" href="/hm-launch.png" />
+ 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+-		<title>Modrinth App</title>
++		<title>HM Launch</title>
+ 
+ 		<link rel="stylesheet" href="/src/assets/stylesheets/global.css" />
+ 	</head>
+ 
+ 	<body>
+ 		<div id="app"></div>
+-		<script src="https://tally.so/widgets/embed.js" async></script>
+ 		<script type="module" src="/src/main.js"></script>
+ 	</body>
+ </html>
+diff --git a/apps/app-frontend/src/App.vue b/apps/app-frontend/src/App.vue
+index a573e0bdd507d5ecdc9f5bbebb4c7d969981d7bf..160ff248b1a150068a5c29a32a54103e7b77afb6 100644
+--- a/apps/app-frontend/src/App.vue
++++ b/apps/app-frontend/src/App.vue
+@@ -94,7 +94,6 @@ import NavButton from '@/components/ui/NavButton.vue'
+ import QuickInstanceSwitcher from '@/components/ui/QuickInstanceSwitcher.vue'
+ import SharedInstanceInviteHandler from '@/components/ui/shared-instances/shared-instance-invite-handler/index.vue'
+ import SplashScreen from '@/components/ui/SplashScreen.vue'
+-import SurveyPopup from '@/components/ui/SurveyPopup.vue'
+ import { useCheckDisableMouseover } from '@/composables/macCssFix.js'
+ import { useAppEvent } from '@/composables/use-app-event'
+ import { useAppSettings } from '@/composables/use-app-settings.ts'
+@@ -124,14 +123,6 @@ import AppSettingsModal from '@/features/settings/app-settings-modal/index.vue'
+ import { provideSettingsActions } from '@/features/settings/settings-actions'
+ import NewUpdateModal from '@/features/updates/new-update-modal/index.vue'
+ import { getAccountAppearance, rememberAccountAppearance } from '@/helpers/account-appearance.ts'
+-import {
+-	hide_ads_window,
+-	init_ads_window,
+-	perform_ads_consent_action,
+-	release_ads_window_hold,
+-	should_show_ads_consent_popup,
+-	take_ads_window_hold,
+-} from '@/helpers/ads.js'
+ import { check_reachable } from '@/helpers/auth.js'
+ import { get_user, get_user_many, get_version } from '@/helpers/cache.js'
+ import { gameSettingsQueryOptions } from '@/helpers/game-options'
+@@ -172,12 +163,8 @@ import { hasActivePride26Midas, hasMidasBadge } from '@/helpers/user-campaigns.t
+ import { get_user_preferences } from '@/helpers/user-preferences.ts'
+ import { parse_modrinth_user_link } from '@/helpers/users'
+ import {
+-	areUpdatesEnabled,
+ 	enqueueUpdateForInstallation,
+ 	getOS,
+-	getUpdateSize,
+-	isDev,
+-	isNetworkMetered,
+ 	setRestartAfterPendingUpdate,
+ } from '@/helpers/utils.js'
+ import i18n, { setLocale } from '@/i18n.config'
+@@ -221,25 +208,6 @@ const { channel: appEventChannel, events: appEvents } = setupAppEventsProvider()
+ useInstanceMetadataRefresh(appEvents)
+ const breadcrumbManager = createBreadcrumbManager()
+ provideBreadcrumbManager(breadcrumbManager)
+-let fullscreenAdsWindowHold = false
+-
+-async function handleFullscreenChange() {
+-	const fullscreen = document.fullscreenElement !== null
+-	if (fullscreen === fullscreenAdsWindowHold) return
+-
+-	fullscreenAdsWindowHold = fullscreen
+-	try {
+-		if (fullscreen) {
+-			await take_ads_window_hold()
+-		} else {
+-			await release_ads_window_hold()
+-		}
+-	} catch (error) {
+-		fullscreenAdsWindowHold = !fullscreen
+-		handleError(error)
+-	}
+-}
+-
+ const APP_LEFT_NAV_WIDTH = '4rem'
+ const INTERCOM_BUBBLE_DEFAULT_PADDING = 20
+ const credentials = ref()
+@@ -306,8 +274,6 @@ useAppEvent(
+ const popupNotificationManager = new AppPopupNotificationManager()
+ providePopupNotificationManager(popupNotificationManager)
+ const { addPopupNotification } = popupNotificationManager
+-let adsConsentPopupId = null
+-useAppEvent('ads_consent_required', handleAdsConsentRequired, appEvents)
+ 
+ const tauriApiClient = createAppClient()
+ provideModrinthClient(tauriApiClient)
+@@ -358,14 +324,10 @@ window.addEventListener('online', () => {
+ 	offline.value = false
+ })
+ 
+-const showAd = computed(
+-	() => sidebarVisible.value && !hasPlus.value && credentials.value !== undefined && !offline.value,
+-)
+-const adConsentAvailable = computed(() => credentials.value !== undefined && !hasPlus.value)
+ providePageContext({
+ 	hierarchicalSidebarAvailable: ref(true),
+-	showAds: showAd,
+-	adConsentAvailable,
++	showAds: ref(false),
++	adConsentAvailable: ref(false),
+ 	floatingActionBarOffsets: {
+ 		left: ref(APP_LEFT_NAV_WIDTH),
+ 		right: computed(() => (sidebarVisible.value ? sidebarWidthPx.value : '0px')),
+@@ -380,8 +342,6 @@ providePageContext({
+ })
+ provideModalBehavior({
+ 	noblur: computed(() => !appTheme.advancedRendering),
+-	onShow: () => take_ads_window_hold(),
+-	onHide: () => release_ads_window_hold(),
+ })
+ 
+ const creationIconEditorModal = ref(null)
+@@ -452,7 +412,6 @@ let liveNotificationGeneration = 0
+ let liveNotificationsEnabled = true
+ 
+ const os = ref('')
+-const isDevEnvironment = ref(false)
+ 
+ const stateInitialized = ref(false)
+ const globalSyncedOptionsQuery = useQuery({
+@@ -527,32 +486,21 @@ onMounted(async () => {
+ 	}
+ 
+ 	await useCheckDisableMouseover()
+-	try {
+-		handleAdsConsentRequired(await should_show_ads_consent_popup())
+-	} catch (error) {
+-		handleError(error)
+-	}
+ 
+ 	document.querySelector('body').addEventListener('click', handleClick)
+ 	document.querySelector('body').addEventListener('auxclick', handleAuxClick)
+ 	document.querySelector('body').addEventListener('contextmenu', handleContextMenu)
+-	document.addEventListener('fullscreenchange', handleFullscreenChange)
+ 
+-	checkUpdates()
++	appUpdateState.updatesEnabled.value = false
+ })
+ 
+ onUnmounted(async () => {
+ 	document.querySelector('body').removeEventListener('click', handleClick)
+ 	document.querySelector('body').removeEventListener('auxclick', handleAuxClick)
+ 	document.querySelector('body').removeEventListener('contextmenu', handleContextMenu)
+-	document.removeEventListener('fullscreenchange', handleFullscreenChange)
+ 	unlistenEditMenu?.()
+ 	clearDelayedUpdatePopup()
+ 
+-	if (fullscreenAdsWindowHold) {
+-		fullscreenAdsWindowHold = false
+-		await release_ads_window_hold().catch(handleError)
+-	}
+ 	await unlistenUpdateDownload?.()
+ })
+ 
+@@ -582,27 +530,6 @@ const messages = defineMessages({
+ 		defaultMessage:
+ 			'Minecraft authentication servers may be down right now. Check your internet connection and try again later.',
+ 	},
+-	adsConsentTitle: {
+-		id: 'app.ads-consent.title',
+-		defaultMessage: 'Your privacy and how ads support Modrinth',
+-	},
+-	adsConsentBody: {
+-		id: 'app.ads-consent.body',
+-		defaultMessage:
+-			'Ads make Modrinth possible and fund creator payouts. Our partners may store or access cookies in the app to personalize ads and measure performance.',
+-	},
+-	adsConsentManage: {
+-		id: 'app.ads-consent.manage',
+-		defaultMessage: 'Manage preferences',
+-	},
+-	adsConsentReject: {
+-		id: 'app.ads-consent.reject',
+-		defaultMessage: 'Reject all',
+-	},
+-	adsConsentAccept: {
+-		id: 'app.ads-consent.accept',
+-		defaultMessage: 'Accept all',
+-	},
+ 	home: {
+ 		id: 'app.nav.home',
+ 		defaultMessage: 'Home',
+@@ -657,55 +584,6 @@ const messages = defineMessages({
+ 	},
+ })
+ 
+-function handleAdsConsentRequired(required) {
+-	if (!required) {
+-		if (adsConsentPopupId !== null) {
+-			popupNotificationManager.removeNotification(adsConsentPopupId)
+-			adsConsentPopupId = null
+-		}
+-		return
+-	}
+-
+-	if (
+-		adsConsentPopupId !== null &&
+-		popupNotificationManager.getNotifications().some((item) => item.id === adsConsentPopupId)
+-	) {
+-		return
+-	}
+-
+-	const notification = addPopupNotification({
+-		contentType: 'standard',
+-		title: formatMessage(messages.adsConsentTitle),
+-		text: formatMessage(messages.adsConsentBody),
+-		type: 'info',
+-		hideIcon: true,
+-		autoCloseMs: null,
+-		dismissible: false,
+-		buttons: [
+-			{
+-				label: formatMessage(messages.adsConsentManage),
+-				action: () => perform_ads_consent_action('manage').catch(handleError),
+-				color: 'standard',
+-				keepOpen: true,
+-			},
+-			{
+-				label: formatMessage(messages.adsConsentReject),
+-				action: () => perform_ads_consent_action('reject').catch(handleError),
+-				color: 'brand',
+-				keepOpen: true,
+-			},
+-			{
+-				label: formatMessage(messages.adsConsentAccept),
+-				action: () => perform_ads_consent_action('accept').catch(handleError),
+-				color: 'brand',
+-				keepOpen: true,
+-			},
+-		],
+-	})
+-
+-	adsConsentPopupId = notification.id
+-}
+-
+ async function setupApp() {
+ 	const startupCredentials = traceStartupStep('Refresh startup credentials', fetchCredentials)
+ 	tags.initialize()
+@@ -760,8 +638,6 @@ async function setupApp() {
+ 		getCurrentWindow().isFullscreen(),
+ 	)
+ 	os.value = await traceStartupStep('Read operating system', getOS)
+-	const dev = await traceStartupStep('Read development mode', isDev)
+-	isDevEnvironment.value = dev
+ 	const version = await traceStartupStep('Read app version', getVersion)
+ 	appSettings.nativeDecorations = native_decorations
+ 	if (os.value !== 'MacOS') {
+@@ -1407,24 +1283,6 @@ async function fetchIntercomToken() {
+ 	return await response.json()
+ }
+ 
+-watch(
+-	[stateInitialized, showAd, adConsentAvailable],
+-	async ([ready, showAds, canManageConsent]) => {
+-		if (!ready) return
+-
+-		if (showAds) {
+-			await init_ads_window(true)
+-			return
+-		}
+-
+-		await hide_ads_window(true)
+-		if (canManageConsent) {
+-			await init_ads_window()
+-		}
+-	},
+-	{ immediate: true },
+-)
+-
+ onMounted(() => {
+ 	invoke('show_window')
+ 
+@@ -1611,7 +1469,6 @@ const {
+ 	restarting,
+ 	availableUpdate,
+ 	updateSize,
+-	updatesEnabled,
+ } = appUpdateState
+ let delayedUpdatePopupTimeout = null
+ 
+@@ -1626,16 +1483,11 @@ const updatePopupMessages = defineMessages({
+ 	},
+ 	meteredBody: {
+ 		id: 'app.update-popup.body.metered',
+-		defaultMessage: `Modrinth App v{version} is available now! Since you're on a metered network, we didn't automatically download it.`,
++		defaultMessage: `HM Launch v{version} is available now! Since you're on a metered network, we didn't automatically download it.`,
+ 	},
+ 	downloadedBody: {
+ 		id: 'app.update-popup.body.download-complete',
+-		defaultMessage: `Modrinth App v{version} has finished downloading. Reload to update now, or automatically when you close Modrinth App.`,
+-	},
+-	linuxBody: {
+-		id: 'app.update-popup.body.linux',
+-		defaultMessage:
+-			'Modrinth App v{version} is available. Use your package manager to update for the latest features and fixes!',
++		defaultMessage: `HM Launch v{version} has finished downloading. Reload to update now, or automatically when you close Modrinth App.`,
+ 	},
+ 	reload: {
+ 		id: 'app.update-popup.reload',
+@@ -1753,91 +1605,6 @@ function showDelayedUpdatePopup() {
+ 	markAppUpdatePopupShown(update.version, stage)
+ }
+ 
+-async function checkUpdates() {
+-	if (!(await areUpdatesEnabled())) {
+-		console.log('Skipping update check as updates are disabled in this build or environment')
+-		updatesEnabled.value = false
+-
+-		if (os.value === 'Linux' && !isDevEnvironment.value) {
+-			checkLinuxUpdates()
+-			setInterval(checkLinuxUpdates, 5 * 60 * 1000)
+-		}
+-		return
+-	}
+-
+-	async function performCheck() {
+-		const update = await invoke('plugin:updater|check')
+-		if (!update) {
+-			console.log('No update available')
+-			return
+-		}
+-
+-		const isExistingUpdate = update.version === availableUpdate.value?.version
+-
+-		if (isExistingUpdate) {
+-			console.log('Update is already known')
+-			scheduleDelayedUpdatePopup()
+-			return
+-		}
+-
+-		appUpdateDownload.progress.value = 0
+-		finishedDownloading.value = false
+-		downloading.value = false
+-		updateSize.value = null
+-		availableUpdate.value = update
+-
+-		console.log(`Update ${update.version} is available.`)
+-
+-		metered.value = await isNetworkMetered()
+-		if (!metered.value) {
+-			console.log('Starting download of update')
+-			downloadUpdate(update)
+-		} else {
+-			console.log(`Metered connection detected, not auto-downloading update.`)
+-			markAppUpdateActionable(update.version)
+-			scheduleDelayedUpdatePopup()
+-		}
+-
+-		getUpdateSize(update.rid).then((size) => (updateSize.value = size))
+-	}
+-
+-	await performCheck()
+-	setTimeout(
+-		() => {
+-			checkUpdates()
+-		},
+-		5 /* min */ * 60 /* sec */ * 1000 /* ms */,
+-	)
+-}
+-
+-async function checkLinuxUpdates() {
+-	try {
+-		const [response, currentVersion] = await Promise.all([
+-			fetch('https://launcher-files.modrinth.com/updates.json'),
+-			getVersion(),
+-		])
+-		const updates = await response.json()
+-		const latestVersion = updates?.version
+-
+-		if (latestVersion && latestVersion !== currentVersion) {
+-			markAppUpdateActionable(latestVersion)
+-			const nextPopupTime = getNextAppUpdatePopupTime(latestVersion)
+-			if (nextPopupTime !== null && Date.now() >= nextPopupTime) {
+-				addPopupNotification({
+-					contentType: 'standard',
+-					title: formatMessage(updatePopupMessages.updateAvailable),
+-					text: formatMessage(updatePopupMessages.linuxBody, { version: latestVersion }),
+-					type: 'info',
+-					autoCloseMs: null,
+-				})
+-				markAppUpdatePopupShown(latestVersion)
+-			}
+-		}
+-	} catch (e) {
+-		console.error('Failed to check for updates:', e)
+-	}
+-}
+-
+ async function downloadAvailableUpdate() {
+ 	return downloadUpdate(availableUpdate.value)
+ }
+@@ -2204,7 +1971,6 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
+ 		:style="{ '--right-bar-width': sidebarWidthPx }"
+ 	>
+ 		<div class="app-viewport flex-grow router-view">
+-			<SurveyPopup />
+ 			<div
+ 				class="loading-indicator-container h-8 fixed z-50 pointer-events-none"
+ 				:style="{
+@@ -2258,8 +2024,6 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
+ 		<AppSidebar
+ 			ref="sidebar"
+ 			:credentials="credentials"
+-			:has-plus="hasPlus"
+-			:show-ad="showAd"
+ 			:visible="sidebarVisible"
+ 			:request-sign-in="() => requestSignIn()"
+ 			@create-instance="installationModal?.show()"
+diff --git a/apps/app-frontend/src/app/shell/sidebar/index.vue b/apps/app-frontend/src/app/shell/sidebar/index.vue
+index 6a3d12117909505798e9a75881f5e2c2aef2358e..4e704c6c3660c0a477710c2a048f20372fc1d17b 100644
+--- a/apps/app-frontend/src/app/shell/sidebar/index.vue
++++ b/apps/app-frontend/src/app/shell/sidebar/index.vue
+@@ -13,12 +13,8 @@ import OnboardingChecklist from '@/features/onboarding/checklist.vue'
+ import type { ModrinthCredentials } from '@/helpers/mr_auth'
+ import { injectOnboardingChecklist } from '@/providers/onboarding-checklist'
+ 
+-import Promotion from './promotion.vue'
+-
+-const props = defineProps<{
++defineProps<{
+ 	credentials: ModrinthCredentials | null | undefined
+-	hasPlus: boolean
+-	showAd: boolean
+ 	visible: boolean
+ 	requestSignIn: () => void
+ }>()
+@@ -36,13 +32,6 @@ const accounts = ref<InstanceType<typeof AccountsCard> | null>(null)
+ const friends = ref<InstanceType<typeof FriendsList> | null>(null)
+ const scrollContainer = ref<HTMLElement | null>(null)
+ const scrollViewport = ref<HTMLElement | null>(null)
+-const upgradeHeight = ref(0)
+-const promotionPaddingStyle = computed(() =>
+-	props.showAd ? { paddingBottom: `calc(1rem + ${upgradeHeight.value}px)` } : undefined,
+-)
+-const promotionFadeStyle = computed(() =>
+-	props.showAd ? { height: `calc(2rem + ${upgradeHeight.value}px)` } : undefined,
+-)
+ const { showTopFade, showBottomFade, checkScrollState } = useScrollIndicator(scrollViewport)
+ 
+ let removeScrollbarListener: (() => void) | undefined
+@@ -112,7 +101,6 @@ const messages = defineMessages({
+ 				<div
+ 					id="sidebar-teleport-target"
+ 					class="sidebar-teleport-content empty:hidden"
+-					:style="promotionPaddingStyle"
+ 				></div>
+ 				<div
+ 					class="sidebar-default-content hidden flex-col pb-2 pt-1"
+@@ -142,7 +130,7 @@ const messages = defineMessages({
+ 					<PrideFundraiserBanner
+ 						class="px-4 py-2 after:mt-4 after:block after:border-0 after:border-t after:border-solid after:border-surface-5 after:content-['']"
+ 					/>
+-					<NewsSidebar :style="promotionPaddingStyle" />
++					<NewsSidebar />
+ 				</div>
+ 			</div>
+ 			<div
+@@ -152,12 +140,10 @@ const messages = defineMessages({
+ 			/>
+ 			<div
+ 				class="sidebar-scroll-fade pointer-events-none absolute inset-x-0 bottom-0 z-10 h-8 transition-opacity duration-200 motion-reduce:transition-none"
+-				:class="showAd || showBottomFade ? 'opacity-100' : 'opacity-0'"
+-				:style="promotionFadeStyle"
++				:class="showBottomFade ? 'opacity-100' : 'opacity-0'"
+ 				aria-hidden="true"
+ 			/>
+ 		</div>
+-		<Promotion v-if="showAd" @upgrade-height="upgradeHeight = $event" />
+ 	</div>
+ </template>
+ 
+diff --git a/apps/app-frontend/src/app/shell/sidebar/promotion.vue b/apps/app-frontend/src/app/shell/sidebar/promotion.vue
+deleted file mode 100644
+index 5631e690a4b98d624d4c7a39d5f88d9e59e577f5..0000000000000000000000000000000000000000
+--- a/apps/app-frontend/src/app/shell/sidebar/promotion.vue
++++ /dev/null
+@@ -1,108 +0,0 @@
+-<script setup lang="ts">
+-import { ArrowBigUpDashIcon } from '@modrinth/assets'
+-import { defineMessages, useVIntl } from '@modrinth/ui'
+-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+-import { useResizeObserver } from '@vueuse/core'
+-import { onMounted, onScopeDispose, ref, watch } from 'vue'
+-import { useRouter } from 'vue-router'
+-
+-import { useSidebarSize } from '@/app/shell/sidebar/sidebar-size'
+-import { init_ads_window } from '@/helpers/ads.js'
+-
+-const { formatMessage } = useVIntl()
+-const messages = defineMessages({
+-	upgradeToModrinthPlus: {
+-		id: 'app.nav.upgrade-to-modrinth-plus',
+-		defaultMessage: 'Upgrade to Modrinth+',
+-	},
+-})
+-const HOSTING_PATH = '/hosting/manage'
+-
+-const router = useRouter()
+-const { adSize } = useSidebarSize()
+-const adsWrapper = ref<HTMLElement | null>(null)
+-const upgradeLink = ref<HTMLElement | null>(null)
+-const emit = defineEmits<{
+-	'upgrade-height': [height: number]
+-}>()
+-
+-useResizeObserver(upgradeLink, () => {
+-	emit('upgrade-height', upgradeLink.value?.getBoundingClientRect().height ?? 0)
+-})
+-
+-let devicePixelRatioWatcher: MediaQueryList | null = null
+-const adFilled = ref(false)
+-let unlisteners: UnlistenFn[] = []
+-let disposed = false
+-
+-function initDevicePixelRatioWatcher() {
+-	if (devicePixelRatioWatcher) {
+-		devicePixelRatioWatcher.removeEventListener('change', updateAdPosition)
+-	}
+-
+-	devicePixelRatioWatcher = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+-	devicePixelRatioWatcher.addEventListener('change', updateAdPosition)
+-}
+-
+-onMounted(async () => {
+-	updateAdPosition()
+-
+-	const listeners = await Promise.all([
+-		listen<boolean>('ads-filled', (event) => {
+-			adFilled.value = event.payload
+-		}),
+-		listen('ads-placeholder-click', () => router.push(HOSTING_PATH)),
+-	])
+-	if (disposed) listeners.forEach((unlisten) => unlisten())
+-	else unlisteners = listeners
+-
+-	window.addEventListener('resize', updateAdPosition)
+-	initDevicePixelRatioWatcher()
+-})
+-
+-onScopeDispose(() => {
+-	disposed = true
+-	unlisteners.forEach((unlisten) => unlisten())
+-	window.removeEventListener('resize', updateAdPosition)
+-	devicePixelRatioWatcher?.removeEventListener('change', updateAdPosition)
+-})
+-
+-watch(adSize, updateAdPosition)
+-
+-function updateAdPosition() {
+-	if (adsWrapper.value) {
+-		init_ads_window()
+-		initDevicePixelRatioWatcher()
+-	}
+-}
+-</script>
+-
+-<template>
+-	<a
+-		ref="upgradeLink"
+-		href="https://modrinth.plus?app"
+-		class="absolute bottom-[calc(var(--right-bar-width)*5/6)] w-full flex justify-center items-center gap-1 px-4 py-3 text-purple font-medium hover:underline z-10"
+-		target="_blank"
+-	>
+-		<ArrowBigUpDashIcon class="text-2xl" />
+-		{{ formatMessage(messages.upgradeToModrinthPlus) }}
+-	</a>
+-	<div ref="adsWrapper" class="ad-parent relative flex w-full justify-center cursor-pointer">
+-		<router-link
+-			:to="HOSTING_PATH"
+-			class="flex aspect-[6/5] w-[--right-bar-width] shrink-0 flex-col gap-4 rounded-[inherit]"
+-			:class="{ invisible: adFilled }"
+-		>
+-			<img
+-				src="https://cdn.modrinth.com/hosting-oct-26-light.webp"
+-				alt="Get your next server on Modrinth."
+-				class="hidden rounded-[inherit] [.light_&]:block [.light-mode_&]:block"
+-			/>
+-			<img
+-				src="https://cdn.modrinth.com/hosting-oct-26-dark.webp"
+-				alt="Get your next server on Modrinth."
+-				class="rounded-[inherit] [.light_&]:hidden [.light-mode_&]:hidden"
+-			/>
+-		</router-link>
+-	</div>
+-</template>
+diff --git a/apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts b/apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts
+index 087d7fb71a8ac8a1b8db6ba18677d51f778e8c82..9c6a02459c740ecebbc0aa0fa9af6ea81aebba10 100644
+--- a/apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts
++++ b/apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts
+@@ -6,8 +6,6 @@ export const SIDEBAR_WIDTH = 300
+ export const LARGE_SIDEBAR_WIDTH = 336
+ export const LARGE_SIDEBAR_MIN_WINDOW_WIDTH = 1136
+ 
+-export type AdSize = 'small' | 'large'
+-
+ export const useSidebarSize = createSharedComposable((hasPlus?: MaybeRefOrGetter<boolean>) => {
+ 	const largeWindow = useMediaQuery(`(min-width: ${LARGE_SIDEBAR_MIN_WINDOW_WIDTH}px)`)
+ 	const large = computed(() => largeWindow.value && !toValue(hasPlus))
+@@ -26,9 +24,5 @@ export const useSidebarSize = createSharedComposable((hasPlus?: MaybeRefOrGetter
+ 		animate(widthValue, target, { duration: 0.2, ease: 'easeInOut' })
+ 	})
+ 
+-	const adSize = computed<AdSize>(() =>
+-		large.value && animatedWidth.value >= LARGE_SIDEBAR_WIDTH ? 'large' : 'small',
+-	)
+-
+-	return { width, animatedWidth, adSize }
++	return { width, animatedWidth }
+ })
+diff --git a/apps/app-frontend/src/app/shell/title-bar/index.vue b/apps/app-frontend/src/app/shell/title-bar/index.vue
+index 9a3184490c2f377aadbea55fc20ad4b1ac538120..2b37fa92c780e406d7a841dd3c377bbf7c6822d1 100644
+--- a/apps/app-frontend/src/app/shell/title-bar/index.vue
++++ b/apps/app-frontend/src/app/shell/title-bar/index.vue
+@@ -1,6 +1,6 @@
+ <script setup lang="ts">
+ import { ChevronLeftIcon, ChevronRightIcon, RightArrowIcon } from '@modrinth/assets'
+-import { defineMessages, IconButton, TextLogo, useVIntl } from '@modrinth/ui'
++import { defineMessages, IconButton, useVIntl } from '@modrinth/ui'
+ import { useRouter } from 'vue-router'
+ 
+ import AppActionBar from './action-bar.vue'
+@@ -33,7 +33,10 @@ const messages = defineMessages({
+ 		class="app-title-bar relative z-[2] flex bg-bg-raised pl-1 [grid-area:status] [.mac-traffic-lights_&]:pl-20"
+ 	>
+ 		<div data-tauri-drag-region class="flex min-w-0 flex-1 items-center overflow-hidden p-2">
+-			<TextLogo class="h-7 w-auto shrink-0 text-contrast pointer-events-none" />
++			<span class="flex items-center gap-2 font-bold text-contrast pointer-events-none">
++				<img src="/hm-launch.png" alt="" class="h-6 w-6" />
++				HM Launch
++			</span>
+ 			<div data-tauri-drag-region class="ml-2 flex shrink-0 items-center gap-2">
+ 				<IconButton
+ 					type="outlined"
+diff --git a/apps/app-frontend/src/components/ui/ErrorModal.vue b/apps/app-frontend/src/components/ui/ErrorModal.vue
+index 565696b2be0e95ee2c5cedf6a05c8b48614aaa01..8edff61cf6e2710d61f604661bd50be39c31300a 100644
+--- a/apps/app-frontend/src/components/ui/ErrorModal.vue
++++ b/apps/app-frontend/src/components/ui/ErrorModal.vue
+@@ -95,7 +95,7 @@ defineExpose({
+ 			supportLink.value = 'https://support.modrinth.com'
+ 			metadata.value.instanceId = context.instanceId
+ 		} else if (source === 'state_init') {
+-			title.value = 'Error initializing Modrinth App'
++			title.value = 'Error initializing HM Launch'
+ 			errorType.value = 'state_init'
+ 			supportLink.value = 'https://support.modrinth.com'
+ 		} else {
+@@ -193,7 +193,7 @@ async function inspectDebugInfo(text) {
+ 					<template v-if="metadata.network">
+ 						<h3>Network issues</h3>
+ 						<p>
+-							It looks like there were issues with the Modrinth App connecting to Microsoft's
++							It looks like there were issues with the HM Launch connecting to Microsoft's
+ 							servers. This is often the result of a poor connection, so we recommend trying again
+ 							to see if it works. If issues continue to persist, follow the steps in
+ 							<a
+@@ -207,7 +207,7 @@ async function inspectDebugInfo(text) {
+ 					<template v-else-if="metadata.hostsFile">
+ 						<h3>Network issues</h3>
+ 						<p>
+-							The Modrinth App tried to connect to Microsoft / Xbox / Minecraft services, but the
++							The HM Launch tried to connect to Microsoft / Xbox / Minecraft services, but the
+ 							remote server rejected the connection. This may indicate that these services are
+ 							blocked by the hosts file. Please visit
+ 							<a
+@@ -256,7 +256,7 @@ async function inspectDebugInfo(text) {
+ 					<template v-if="metadata.readOnly">
+ 						<h3>Change directory permissions</h3>
+ 						<p>
+-							It looks like the Modrinth App is unable to write to the directory you selected.
++							It looks like the HM Launch is unable to write to the directory you selected.
+ 							Please adjust the permissions of the directory and try again or cancel the directory
+ 							change.
+ 						</p>
+@@ -270,7 +270,7 @@ async function inspectDebugInfo(text) {
+ 					</template>
+ 					<template v-else>
+ 						<p>
+-							The Modrinth App is unable to migrate to the new directory you selected. Please
++							The HM Launch is unable to migrate to the new directory you selected. Please
+ 							contact support for help or cancel the directory change.
+ 						</p>
+ 					</template>
+@@ -284,7 +284,7 @@ async function inspectDebugInfo(text) {
+ 				</template>
+ 				<template v-else-if="errorType === 'state_init'">
+ 					<p>
+-						Modrinth App failed to load correctly. This may be because of a corrupted file, or
++						HM Launch failed to load correctly. This may be because of a corrupted file, or
+ 						because the app is missing crucial files.
+ 					</p>
+ 					<p>You may be able to fix it through one of the following ways:</p>
+@@ -294,7 +294,7 @@ async function inspectDebugInfo(text) {
+ 					</ul>
+ 				</template>
+ 				<template v-else-if="errorType === 'no_loader_version'">
+-					<p>The Modrinth App failed to find the loader version for this instance.</p>
++					<p>The HM Launch failed to find the loader version for this instance.</p>
+ 					<p>To resolve this, you need to repair the instance. Click the button below to do so.</p>
+ 					<div class="cta-button">
+ 						<Button type="colored" color="brand" :disabled="loadingRepair" @click="repairInstance">
+diff --git a/apps/app-frontend/src/components/ui/SplashScreen.vue b/apps/app-frontend/src/components/ui/SplashScreen.vue
+index 28de9762286c36cc02965afccf8530b28214c35b..141150216de076e40ea7a793af0f79d28733856e 100644
+--- a/apps/app-frontend/src/components/ui/SplashScreen.vue
++++ b/apps/app-frontend/src/components/ui/SplashScreen.vue
+@@ -2,71 +2,10 @@
+ 	<Transition name="splash-fade" @after-leave="onAfterLeave">
+ 		<div v-if="!doneLoading" class="splash-screen" :class="`${theme.active}-mode`">
+ 			<div class="app-logo-wrapper" data-tauri-drag-region>
+-				<svg
+-					class="app-logo"
+-					viewBox="0 0 1215 175"
+-					xml:space="preserve"
+-					style="
+-						fill-rule: evenodd;
+-						clip-rule: evenodd;
+-						stroke-linejoin: round;
+-						stroke-miterlimit: 2;
+-					"
+-					color="var(--color-contrast)"
+-				>
+-					<g transform="matrix(1,0,0,1,-3395.45,-1175)">
+-						<g transform="matrix(0.632704,0,0,0.161619,3395.45,1175)">
+-							<rect
+-								id="modrinth-app-logo"
+-								x="0"
+-								y="0"
+-								width="1920"
+-								height="1080"
+-								style="fill: none"
+-							/>
+-							<g id="modrinth-app-logo1">
+-								<g transform="matrix(1.26353,0,0,3.23025,-514.757,-837.171)">
+-									<g transform="matrix(1.25087,0,0,1.91545,-240.84,-608.008)">
+-										<g transform="matrix(0.273005,0,0,0.273005,523.782,459.389)">
+-											<path
+-												d="M1053.02,205.51C1088.61,205.51 1117.29,215.61 1138,236.32C1158.72,257.57 1169.34,288.37 1169.34,329.8L1169.34,492.33L1102.94,492.33L1102.94,338.3C1102.94,313.34 1097.64,294.75 1086.48,282C1075.33,269.78 1059.93,263.4 1039.21,263.4C1016.91,263.4 998.84,270.85 985.56,285.19C972.29,300.06 965.38,321.3 965.38,348.39L965.38,492.33L898.98,492.33L898.98,338.3C898.98,313.34 893.68,294.75 882.52,282C871.37,269.78 855.96,263.4 835.25,263.4C812.41,263.4 794.88,270.85 781.6,285.19C768.33,299.53 761.42,320.77 761.42,348.39L761.42,492.33L695.02,492.33L695.02,208.7L758.23,208.7L758.23,244.82C768.86,232.07 782.13,222.52 798.07,215.61C814,208.71 831.53,205.51 851.18,205.51C872.43,205.51 891.55,209.23 908.02,217.2C924.48,225.7 937.23,237.38 946.79,252.79C958.48,237.91 973.35,226.23 991.94,217.73C1010.53,209.76 1030.71,205.51 1053.02,205.51ZM1382.86,496.05C1354.18,496.05 1328.16,489.68 1305.32,477.46C1282.84,465.588 1264.22,447.523 1251.67,425.41C1238.39,403.63 1232.02,378.67 1232.02,350.51C1232.02,322.37 1238.39,297.41 1251.67,275.63C1264.39,253.783 1282.98,235.93 1305.32,224.1C1328.16,211.89 1354.18,205.51 1382.86,205.51C1412.08,205.51 1438.1,211.89 1460.94,224.11C1483.78,236.32 1501.84,253.85 1515.12,275.63C1527.87,297.4 1534.24,322.37 1534.24,350.52C1534.24,378.67 1527.87,403.63 1515.12,425.41C1501.84,447.71 1483.78,465.24 1460.94,477.46C1438.1,489.68 1412.08,496.06 1382.86,496.06L1382.86,496.05ZM1382.86,439.22C1407.3,439.22 1427.48,431.25 1443.41,414.79C1459.35,398.32 1467.31,377.07 1467.31,350.52C1467.31,323.96 1459.35,302.72 1443.41,286.25C1427.48,269.78 1407.3,261.82 1382.86,261.82C1358.43,261.82 1338.25,269.78 1322.84,286.25C1306.91,302.71 1298.94,323.96 1298.94,350.52C1298.94,377.07 1306.91,398.32 1322.84,414.79C1338.24,431.25 1358.44,439.22 1382.86,439.22ZM1874.18,98.22L1874.18,492.33L1810.44,492.33L1810.44,455.68C1799.56,468.819 1785.73,479.196 1770.07,485.96C1753.61,492.86 1736.07,496.06 1716.42,496.06C1689.34,496.06 1664.9,490.21 1643.12,477.99C1621.35,465.78 1603.82,448.78 1591.6,426.47C1579.39,404.69 1573.01,379.2 1573.01,350.52C1573.01,321.84 1579.39,296.34 1591.61,274.56C1603.82,252.79 1621.35,235.79 1643.13,223.57C1664.9,211.36 1689.33,205.51 1716.43,205.51C1735.02,205.51 1752.54,208.71 1767.95,215.07C1783.28,221.396 1796.92,231.222 1807.78,243.76L1807.78,98.22L1874.18,98.22ZM1724.39,439.22C1740.33,439.22 1754.67,435.5 1767.42,428.06C1780.16,421.16 1790.25,410.54 1797.69,397.26C1805.13,383.98 1808.84,368.05 1808.84,350.52C1808.84,332.99 1805.13,317.06 1797.69,303.78C1790.25,290.5 1780.16,279.88 1767.42,272.44C1754.67,265.54 1740.32,261.82 1724.39,261.82C1708.46,261.82 1694.12,265.53 1681.37,272.44C1668.62,279.87 1658.53,290.5 1651.09,303.78C1643.66,317.06 1639.94,332.98 1639.94,350.52C1639.94,368.05 1643.66,383.98 1651.09,397.26C1658.53,410.54 1668.62,421.16 1681.37,428.06C1694.12,435.5 1708.46,439.22 1724.39,439.22ZM2022.9,250.13C2042.02,220.39 2075.48,205.51 2123.82,205.51L2123.82,268.72C2118.75,267.715 2113.59,267.18 2108.42,267.12C2082.39,267.12 2062.2,274.56 2047.86,289.44C2033.52,304.84 2026.08,326.62 2026.08,354.77L2026.08,492.33L1959.69,492.33L1959.69,208.7L2022.89,208.7L2022.89,250.13L2022.9,250.13ZM2178.52,208.7L2244.92,208.7L2244.92,492.33L2178.52,492.33L2178.52,208.7ZM2211.99,161.96C2199.77,161.96 2189.68,158.24 2181.71,150.28C2173.8,143.08 2169.35,132.817 2169.5,122.12C2169.5,110.97 2173.75,101.41 2181.71,93.44C2189.68,86.01 2199.77,82.29 2211.99,82.29C2224.2,82.29 2234.29,86.01 2242.26,92.91C2250.23,100.35 2254.48,109.38 2254.48,120.53C2254.48,132.22 2250.76,141.78 2242.79,149.74C2234.83,157.71 2224.2,161.96 2211.99,161.96ZM2491.37,205.51C2526.96,205.51 2555.64,216.14 2577.42,236.85C2599.2,257.57 2609.82,288.9 2609.82,329.8L2609.82,492.33L2543.42,492.33L2543.42,338.3C2543.42,313.34 2537.58,294.75 2525.9,282C2514.21,269.78 2497.75,263.4 2475.97,263.4C2451.54,263.4 2432.42,270.85 2418.07,285.19C2403.73,300.06 2396.83,321.3 2396.83,348.92L2396.83,492.33L2330.43,492.33L2330.43,208.7L2393.64,208.7L2393.64,245.35C2404.8,232.07 2418.61,222.51 2435.07,215.61C2451.54,208.71 2470.66,205.51 2491.37,205.51ZM2863.18,476.93C2854.87,483.572 2845.29,488.451 2835.03,491.27C2823.44,494.492 2811.46,496.101 2799.43,496.05C2768.1,496.05 2744.2,488.08 2727.2,471.62C2710.2,455.15 2701.7,431.78 2701.7,400.45L2701.7,263.94L2654.97,263.94L2654.97,210.83L2701.71,210.83L2701.71,146.03L2768.11,146.03L2768.11,210.83L2844.06,210.83L2844.06,263.94L2768.1,263.94L2768.1,398.85C2768.1,412.66 2771.29,423.28 2778.2,430.19C2785.1,437.63 2794.66,441.34 2807.4,441.34C2822.28,441.34 2834.5,437.63 2844.59,429.66L2863.18,476.93ZM3077.23,205.51C3112.82,205.51 3141.5,216.14 3163.28,236.85C3185.05,257.57 3195.68,288.9 3195.68,329.8L3195.68,492.33L3129.28,492.33L3129.28,338.3C3129.28,313.34 3123.44,294.75 3111.75,282C3100.07,269.78 3083.6,263.4 3061.83,263.4C3037.39,263.4 3018.27,270.85 3003.93,285.19C2989.59,300.06 2982.69,321.3 2982.69,348.92L2982.69,492.33L2916.29,492.33L2916.29,98.23L2982.69,98.23L2982.69,241.63C2993.84,229.95 3007.12,220.92 3023.59,214.54C3039.52,208.7 3057.58,205.51 3077.23,205.51Z"
+-												style="fill: currentColor; fill-rule: nonzero"
+-											/>
+-										</g>
+-										<g transform="matrix(0.273005,0,0,0.273005,523.782,459.389)">
+-											<path
+-												d="M29,424.4L217.2,311.45L200.05,265.97L253.8,210.76L321.73,196.12L341.4,220.33L310.08,252.05L282.78,260.65L263.26,280.7L272.82,307.3L292.22,327.9L319.58,320.62L339.05,299.24L381.56,285.77L394.23,314.27L350.36,368.05L276.86,391.32L243.89,354.62L55.06,467.94C46.1,456.41 35.67,440.08 29,424.4ZM572.03,194.15L422.53,234.47C430.77,256.39 433.48,269.27 435.76,283.47L584.99,243.21C582.61,227.27 578.34,211.04 572.03,194.15Z"
+-												style="fill: var(--color-brand)"
+-											/>
+-											<path
+-												d="M51.28,316.13C61.87,441.13 166.82,539.43 294.55,539.43C391.06,539.43 474.57,483.31 514.18,401.97L562.79,418.8C516.01,520.14 413.44,590.55 294.55,590.55C138.6,590.55 10.71,469.38 0,316.13L51.28,316.13ZM0.78,265.24C15.86,116.36 141.73,0 294.56,0C457.53,0 589.84,132.31 589.84,295.28C589.84,321.42 586.44,346.77 580.04,370.91L531.56,354.13C536.324,334.876 538.725,315.114 538.71,295.28C538.71,160.53 429.31,51.13 294.56,51.13C169.98,51.13 67.07,144.63 52.24,265.24L0.78,265.24Z"
+-												style="fill: var(--color-brand)"
+-											/>
+-											<path
+-												d="M293.77,153.17C215.28,153.24 151.57,217 151.57,295.51C151.57,374.07 215.36,437.85 293.92,437.85C297.9,437.85 301.85,437.69 305.75,437.36L319.97,487.12C311.335,488.282 302.632,488.864 293.92,488.86C187.2,488.86 100.56,402.22 100.56,295.51C100.56,188.79 187.2,102.16 293.92,102.16C296.56,102.16 299.2,102.21 301.82,102.32L293.77,153.17ZM351.97,111.04C430.36,135.71 487.27,209.02 487.27,295.51C487.27,375.58 438.5,444.34 369.07,473.69L354.9,424.14C402.98,401.29 436.26,352.25 436.26,295.51C436.26,234.52 397.82,182.44 343.87,162.19L351.97,111.04Z"
+-												style="fill: var(--color-brand)"
+-											/>
+-										</g>
+-									</g>
+-									<g transform="matrix(1.25498,0,0,1.92174,1126.78,-2077.58)">
+-										<path
+-											d="M411.597,1355.36L411.597,1339.8L410.589,1336.49L410.589,1309.28C410.589,1304 409.005,1299.89 405.837,1296.96C402.669,1294.04 397.869,1292.57 391.437,1292.57C387.117,1292.57 382.869,1293.24 378.693,1294.59C374.517,1295.93 370.989,1297.8 368.109,1300.2L361.053,1287.1C365.181,1283.93 370.101,1281.56 375.813,1279.97C381.525,1278.39 387.453,1277.6 393.597,1277.6C404.733,1277.6 413.349,1280.26 419.445,1285.59C425.541,1290.91 428.589,1299.15 428.589,1310.28L428.589,1355.36L411.597,1355.36ZM387.405,1356.36C381.645,1356.36 376.605,1355.38 372.285,1353.41C367.965,1351.44 364.629,1348.71 362.277,1345.2C359.925,1341.7 358.749,1337.74 358.749,1333.32C358.749,1329 359.781,1325.12 361.845,1321.66C363.909,1318.2 367.293,1315.47 371.997,1313.45C376.701,1311.43 382.941,1310.43 390.717,1310.43L413.037,1310.43L413.037,1322.38L392.013,1322.38C385.869,1322.38 381.741,1323.36 379.629,1325.33C377.517,1327.3 376.461,1329.72 376.461,1332.6C376.461,1335.87 377.757,1338.46 380.349,1340.38C382.941,1342.3 386.541,1343.26 391.149,1343.26C395.565,1343.26 399.525,1342.25 403.029,1340.24C406.533,1338.22 409.053,1335.24 410.589,1331.31L413.613,1342.11C411.885,1346.62 408.789,1350.12 404.325,1352.62C399.861,1355.12 394.221,1356.36 387.405,1356.36Z"
+-											style="fill: var(--color-brand); fill-rule: nonzero"
+-										/>
+-										<path
+-											d="M494.253,1356.36C488.013,1356.36 482.325,1354.92 477.189,1352.04C472.053,1349.16 467.973,1344.82 464.949,1339.01C461.925,1333.2 460.413,1325.84 460.413,1316.91C460.413,1307.88 461.877,1300.49 464.805,1294.73C467.733,1288.97 471.741,1284.67 476.829,1281.84C481.917,1279.01 487.725,1277.6 494.253,1277.6C501.837,1277.6 508.533,1279.23 514.341,1282.49C520.149,1285.76 524.757,1290.32 528.165,1296.17C531.573,1302.03 533.277,1308.94 533.277,1316.91C533.277,1324.88 531.573,1331.81 528.165,1337.71C524.757,1343.62 520.149,1348.2 514.341,1351.47C508.533,1354.73 501.837,1356.36 494.253,1356.36ZM451.629,1383.29L451.629,1278.46L468.765,1278.46L468.765,1296.6L468.189,1317.05L469.629,1337.5L469.629,1383.29L451.629,1383.29ZM492.237,1340.95C496.557,1340.95 500.421,1340 503.829,1338.08C507.237,1336.15 509.949,1333.37 511.965,1329.72C513.981,1326.08 514.989,1321.8 514.989,1316.91C514.989,1311.91 513.981,1307.62 511.965,1304.02C509.949,1300.42 507.237,1297.66 503.829,1295.74C500.421,1293.82 496.557,1292.86 492.237,1292.86C487.917,1292.86 484.029,1293.82 480.573,1295.74C477.117,1297.66 474.381,1300.42 472.365,1304.02C470.349,1307.62 469.341,1311.91 469.341,1316.91C469.341,1321.8 470.349,1326.08 472.365,1329.72C474.381,1333.37 477.117,1336.15 480.573,1338.08C484.029,1340 487.917,1340.95 492.237,1340.95Z"
+-											style="fill: var(--color-brand); fill-rule: nonzero"
+-										/>
+-										<path
+-											d="M593.037,1356.36C586.797,1356.36 581.109,1354.92 575.973,1352.04C570.837,1349.16 566.757,1344.82 563.733,1339.01C560.709,1333.2 559.197,1325.84 559.197,1316.91C559.197,1307.88 560.661,1300.49 563.589,1294.73C566.517,1288.97 570.525,1284.67 575.613,1281.84C580.701,1279.01 586.509,1277.6 593.037,1277.6C600.621,1277.6 607.317,1279.23 613.125,1282.49C618.933,1285.76 623.541,1290.32 626.949,1296.17C630.357,1302.03 632.061,1308.94 632.061,1316.91C632.061,1324.88 630.357,1331.81 626.949,1337.71C623.541,1343.62 618.933,1348.2 613.125,1351.47C607.317,1354.73 600.621,1356.36 593.037,1356.36ZM550.413,1383.29L550.413,1278.46L567.549,1278.46L567.549,1296.6L566.973,1317.05L568.413,1337.5L568.413,1383.29L550.413,1383.29ZM591.021,1340.95C595.341,1340.95 599.205,1340 602.613,1338.08C606.021,1336.15 608.733,1333.37 610.749,1329.72C612.765,1326.08 613.773,1321.8 613.773,1316.91C613.773,1311.91 612.765,1307.62 610.749,1304.02C608.733,1300.42 606.021,1297.66 602.613,1295.74C599.205,1293.82 595.341,1292.86 591.021,1292.86C586.701,1292.86 582.813,1293.82 579.357,1295.74C575.901,1297.66 573.165,1300.42 571.149,1304.02C569.133,1307.62 568.125,1311.91 568.125,1316.91C568.125,1321.8 569.133,1326.08 571.149,1329.72C573.165,1333.37 575.901,1336.15 579.357,1338.08C582.813,1340 586.701,1340.95 591.021,1340.95Z"
+-											style="fill: var(--color-brand); fill-rule: nonzero"
+-										/>
+-									</g>
+-								</g>
+-							</g>
+-						</g>
+-					</g>
+-				</svg>
++				<div class="app-logo">
++					<img src="/hm-launch.png" alt="" class="h-9 w-9" />
++					HM Launch
++				</div>
+ 				<ProgressBar class="loading-bar" :progress="progress" />
+ 				<span v-if="message" class="text-secondary">{{ message }}</span>
+ 			</div>
+@@ -204,6 +143,11 @@ useAppEvent('loading', (e) => {
+ }
+ 
+ .app-logo {
++	display: flex;
++	align-items: center;
++	gap: 0.75rem;
++	font-size: 1.75rem;
++	font-weight: 700;
+ 	height: 2.25rem;
+ 	width: fit-content;
+ }
+diff --git a/apps/app-frontend/src/components/ui/SurveyPopup.vue b/apps/app-frontend/src/components/ui/SurveyPopup.vue
+deleted file mode 100644
+index f9d16e1fba00a6be7a4b4c3bbb8f9bb85662333f..0000000000000000000000000000000000000000
+--- a/apps/app-frontend/src/components/ui/SurveyPopup.vue
++++ /dev/null
+@@ -1,245 +0,0 @@
+-<script setup lang="ts">
+-import { NotepadTextIcon, XIcon } from '@modrinth/assets'
+-import { Button, defineMessages, injectNotificationManager, useVIntl } from '@modrinth/ui'
+-import { type } from '@tauri-apps/plugin-os'
+-import { $fetch } from 'ofetch'
+-import { onMounted, onUnmounted, ref } from 'vue'
+-
+-import { release_ads_window_hold, take_ads_window_hold } from '@/helpers/ads.js'
+-import { list } from '@/helpers/instance'
+-import { get as getCreds } from '@/helpers/mr_auth.ts'
+-
+-let adsWindowHold = false
+-
+-type Survey = {
+-	id: string
+-	tally_id: string
+-	type: string
+-	condition?: string
+-	assigned_users?: string[]
+-	dismissed_users?: string[]
+-}
+-
+-type TallyApi = {
+-	openPopup: (formId: string, options: object) => void
+-}
+-
+-const tallyWindow = window as Window & { Tally?: TallyApi }
+-
+-const { formatMessage } = useVIntl()
+-const { handleError } = injectNotificationManager()
+-
+-const availableSurvey = ref<Survey | null>(null)
+-
+-const messages = defineMessages({
+-	surveyTitle: {
+-		id: 'app.survey.title',
+-		defaultMessage: 'Hey there Modrinth user!',
+-	},
+-	surveyBody: {
+-		id: 'app.survey.body',
+-		defaultMessage:
+-			'Would you mind answering a few questions about your experience with Modrinth App?',
+-	},
+-	surveyFooter: {
+-		id: 'app.survey.footer',
+-		defaultMessage:
+-			'This feedback will go directly to the Modrinth team and help guide future updates!',
+-	},
+-	takeSurvey: {
+-		id: 'app.survey.take-survey',
+-		defaultMessage: 'Take survey',
+-	},
+-	surveyNoThanks: {
+-		id: 'app.survey.no-thanks',
+-		defaultMessage: 'No thanks',
+-	},
+-})
+-
+-function cleanupOldSurveyDisplayData() {
+-	const threeWeeksAgo = new Date()
+-	threeWeeksAgo.setDate(threeWeeksAgo.getDate() - 21)
+-
+-	for (let i = 0; i < localStorage.length; i++) {
+-		const key = localStorage.key(i)
+-
+-		if (key?.startsWith('survey-') && key.endsWith('-display')) {
+-			const dateValue = new Date(localStorage.getItem(key) ?? '')
+-			if (dateValue < threeWeeksAgo) {
+-				localStorage.removeItem(key)
+-			}
+-		}
+-	}
+-}
+-
+-async function openSurvey() {
+-	if (!availableSurvey.value) {
+-		console.error('No survey to open')
+-		return
+-	}
+-
+-	const creds = await getCreds().catch(handleError)
+-	const userId = creds?.user_id
+-
+-	const formId = availableSurvey.value.tally_id
+-
+-	const popupOptions = {
+-		layout: 'modal',
+-		width: 700,
+-		autoClose: 2000,
+-		hideTitle: true,
+-		hiddenFields: {
+-			user_id: userId,
+-		},
+-		onOpen: () => console.info('Opened user survey'),
+-		onClose: () => {
+-			console.info('Closed user survey')
+-			if (adsWindowHold) {
+-				adsWindowHold = false
+-				release_ads_window_hold()
+-			}
+-		},
+-		onSubmit: () => console.info('Active user survey submitted'),
+-	}
+-
+-	try {
+-		await take_ads_window_hold()
+-		adsWindowHold = true
+-		if (tallyWindow.Tally?.openPopup) {
+-			console.info(`Opening Tally popup for user survey (form ID: ${formId})`)
+-			dismissSurvey()
+-			tallyWindow.Tally.openPopup(formId, popupOptions)
+-		} else {
+-			console.warn('Tally script not yet loaded')
+-			adsWindowHold = false
+-			await release_ads_window_hold()
+-		}
+-	} catch (e) {
+-		console.error('Error opening Tally popup:', e)
+-		if (adsWindowHold) {
+-			adsWindowHold = false
+-			await release_ads_window_hold()
+-		}
+-	}
+-
+-	console.info(`Found user survey to show with tally_id: ${formId}`)
+-}
+-
+-onUnmounted(() => {
+-	if (adsWindowHold) {
+-		adsWindowHold = false
+-		release_ads_window_hold()
+-	}
+-})
+-
+-function dismissSurvey() {
+-	if (!availableSurvey.value) return
+-	localStorage.setItem(`survey-${availableSurvey.value.id}-display`, String(new Date()))
+-	availableSurvey.value = null
+-}
+-
+-async function processPendingSurveys() {
+-	function isWithinLastTwoWeeks(date: string | Date | null | undefined) {
+-		if (!date) return false
+-		const twoWeeksAgo = new Date()
+-		twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14)
+-		return new Date(date) >= twoWeeksAgo
+-	}
+-
+-	cleanupOldSurveyDisplayData()
+-
+-	const creds = await getCreds().catch(handleError)
+-	const userId = creds?.user_id
+-
+-	const instances = (await list().catch(handleError)) ?? []
+-	const isActivePlayer = instances.some(
+-		(instance) =>
+-			isWithinLastTwoWeeks(instance.last_played) && !isWithinLastTwoWeeks(instance.created),
+-	)
+-
+-	let surveys: Survey[] = []
+-	try {
+-		surveys = await $fetch('https://api.modrinth.com/v2/surveys')
+-	} catch (e) {
+-		console.error('Error fetching surveys:', e)
+-	}
+-
+-	const surveyToShow = surveys.find(
+-		(survey) =>
+-			!!(
+-				localStorage.getItem(`survey-${survey.id}-display`) === null &&
+-				survey.type === 'tally_app' &&
+-				((survey.condition === 'active_player' && isActivePlayer) ||
+-					(!!userId &&
+-						survey.assigned_users?.includes(userId) &&
+-						!survey.dismissed_users?.includes(userId)))
+-			),
+-	)
+-
+-	if (surveyToShow) {
+-		availableSurvey.value = surveyToShow
+-	} else {
+-		console.info('No user survey to show')
+-	}
+-}
+-
+-onMounted(async () => {
+-	const osType = await type()
+-	if (osType === 'windows') {
+-		await processPendingSurveys()
+-	} else {
+-		console.info('Skipping user surveys on non-Windows platforms')
+-	}
+-})
+-</script>
+-
+-<template>
+-	<transition name="popup-survey">
+-		<div
+-			v-if="availableSurvey"
+-			class="w-[400px] z-20 fixed -bottom-12 pb-16 right-[--right-bar-width] mr-4 rounded-t-2xl shadow-card bg-bg-raised border-surface-5 border border-b-0 p-4"
+-		>
+-			<h2 class="text-lg font-extrabold mt-0 mb-2">
+-				{{ formatMessage(messages.surveyTitle) }}
+-			</h2>
+-			<p class="m-0 leading-tight">
+-				{{ formatMessage(messages.surveyBody) }}
+-			</p>
+-			<p class="mt-3 mb-4 leading-tight">
+-				{{ formatMessage(messages.surveyFooter) }}
+-			</p>
+-			<div class="flex gap-2">
+-				<Button type="colored" color="brand" @click="openSurvey">
+-					<NotepadTextIcon />
+-					{{ formatMessage(messages.takeSurvey) }}
+-				</Button>
+-				<Button @click="dismissSurvey">
+-					<XIcon />
+-					{{ formatMessage(messages.surveyNoThanks) }}
+-				</Button>
+-			</div>
+-		</div>
+-	</transition>
+-</template>
+-
+-<style scoped>
+-.popup-survey-enter-active {
+-	transition:
+-		opacity 0.25s ease,
+-		transform 0.25s cubic-bezier(0.51, 1.08, 0.35, 1.15);
+-	transform-origin: top center;
+-}
+-
+-.popup-survey-leave-active {
+-	transition:
+-		opacity 0.25s ease,
+-		transform 0.25s cubic-bezier(0.68, -0.17, 0.23, 0.11);
+-	transform-origin: top center;
+-}
+-
+-.popup-survey-enter-from,
+-.popup-survey-leave-to {
+-	opacity: 0;
+-	transform: translateY(10rem) scale(0.8) scaleY(1.6);
+-}
+-</style>
+diff --git a/apps/app-frontend/src/components/ui/download-manager/download-manager-panel.vue b/apps/app-frontend/src/components/ui/download-manager/download-manager-panel.vue
+index ecf2ad52e16f571626e252ae1b483136ce9d70ce..605a8ccb0043c14afebdcc583c558cbff554fe6b 100644
+--- a/apps/app-frontend/src/components/ui/download-manager/download-manager-panel.vue
++++ b/apps/app-frontend/src/components/ui/download-manager/download-manager-panel.vue
+@@ -5,7 +5,6 @@ import {
+ 	Collapsible,
+ 	commonMessages,
+ 	defineMessages,
+-	injectPageContext,
+ 	useFormatNumber,
+ 	useScrollIndicator,
+ 	useVIntl,
+@@ -34,7 +33,6 @@ defineEmits<{
+ }>()
+ 
+ const { formatMessage } = useVIntl()
+-const { showAds } = injectPageContext()
+ const formatNumber = useFormatNumber()
+ const messages = defineMessages({
+ 	tasks: { id: 'app.download-manager.tasks', defaultMessage: 'Tasks' },
+@@ -108,7 +106,7 @@ defineExpose({ focus: () => panel.value?.focus() })
+ 				ref="scroll-container"
+ 				class="min-h-0 overflow-y-auto overscroll-contain"
+ 				:style="{
+-					maxHeight: `min(32rem, max(0px, calc(100dvh - 8rem - ${showAds ? 250 : 0}px)))`,
++					maxHeight: `min(32rem, max(0px, calc(100dvh - 8rem)))`,
+ 				}"
+ 			>
+ 				<div ref="scroll-content" class="flex flex-col gap-4 p-2.5">
+diff --git a/apps/app-frontend/src/components/ui/minecraft-auth-error-modal/minecraft-auth-errors.ts b/apps/app-frontend/src/components/ui/minecraft-auth-error-modal/minecraft-auth-errors.ts
+index dc8c6b3aacf791f01fae34e72c128e613f731f1d..afc8739c4bd386ac65484f9e612dc9e9e187a2f0 100644
+--- a/apps/app-frontend/src/components/ui/minecraft-auth-error-modal/minecraft-auth-errors.ts
++++ b/apps/app-frontend/src/components/ui/minecraft-auth-error-modal/minecraft-auth-errors.ts
+@@ -5,11 +5,11 @@ export interface MinecraftAuthError {
+ 
+ const networkError: MinecraftAuthError = {
+ 	whatHappened:
+-		'Modrinth App could not connect to a Microsoft, Xbox, or Minecraft service needed for sign-in. This is usually caused by a local network, DNS, proxy, firewall, hosts file, VPN, or antivirus issue.',
++		'HM Launch could not connect to a Microsoft, Xbox, or Minecraft service needed for sign-in. This is usually caused by a local network, DNS, proxy, firewall, hosts file, VPN, or antivirus issue.',
+ 	stepsToFix: [
+-		'Restart Modrinth App and try signing in again',
++		'Restart HM Launch and try signing in again',
+ 		'Check that your internet connection is working',
+-		'Allow Modrinth App through your firewall, antivirus, proxy, VPN, and hosts file rules',
++		'Allow HM Launch through your firewall, antivirus, proxy, VPN, and hosts file rules',
+ 		'Try a different network or temporarily disable VPN/proxy software if you use one',
+ 		'If routing or DNS is the issue, a service like Cloudflare WARP can sometimes help',
+ 	],
+@@ -18,9 +18,9 @@ const networkError: MinecraftAuthError = {
+ export const minecraftAuthErrors: Record<string, MinecraftAuthError> = {
+ 	minecraft_auth_token_expired: {
+ 		whatHappened:
+-			'Your saved Microsoft sign-in token has expired or was revoked, so Modrinth App cannot refresh your Minecraft session.',
++			'Your saved Microsoft sign-in token has expired or was revoked, so HM Launch cannot refresh your Minecraft session.',
+ 		stepsToFix: [
+-			'Sign out of the affected Minecraft account in Modrinth App',
++			'Sign out of the affected Minecraft account in HM Launch',
+ 			'Sign in to the account again',
+ 			'Once the new sign-in finishes, try launching Minecraft again',
+ 		],
+@@ -32,7 +32,7 @@ export const minecraftAuthErrors: Record<string, MinecraftAuthError> = {
+ 			'Open your system date and time settings',
+ 			'Turn on automatic time zone and automatic time, if available',
+ 			'Use the sync option in your system settings to synchronize the clock',
+-			'Restart Modrinth App',
++			'Restart HM Launch',
+ 			'Try signing in again',
+ 		],
+ 	},
+@@ -41,14 +41,14 @@ export const minecraftAuthErrors: Record<string, MinecraftAuthError> = {
+ 			'Microsoft or Minecraft temporarily blocked the sign-in request because there were too many recent attempts.',
+ 		stepsToFix: [
+ 			'Wait about an hour before trying again',
+-			'Restart Modrinth App after waiting',
++			'Restart HM Launch after waiting',
+ 			'Try signing in once more',
+ 			'If the same message appears, wait longer before retrying so the temporary limit can clear',
+ 		],
+ 	},
+ 	minecraft_auth_service_unavailable: {
+ 		whatHappened:
+-			"Minecraft's authentication service is returning a server error, so Modrinth App cannot finish signing you in right now.",
++			"Minecraft's authentication service is returning a server error, so HM Launch cannot finish signing you in right now.",
+ 		stepsToFix: [
+ 			'Wait a few minutes and try signing in again',
+ 			'Check <a href="https://support.xbox.com/xbox-live-status">Xbox Status</a> for current service issues',
+@@ -64,7 +64,7 @@ export const minecraftAuthErrors: Record<string, MinecraftAuthError> = {
+ 			'Launch Minecraft: Java Edition once from the official launcher',
+ 			'Wait up to an hour if the purchase or profile setup was recent',
+ 			'Make sure you are using the Microsoft account that owns Minecraft. See <a href="https://support.modrinth.com/en/articles/9409136-finding-the-right-xbox-account">Finding the right Xbox account</a> for help',
+-			'Try signing in to Modrinth App again',
++			'Try signing in to HM Launch again',
+ 		],
+ 	},
+ 	minecraft_auth_network: networkError,
+@@ -136,11 +136,11 @@ export const minecraftAuthErrors: Record<string, MinecraftAuthError> = {
+ 	},
+ 	minecraft_auth_xsts_rejected: {
+ 		whatHappened:
+-			'Xbox services rejected the request to authorize this account for Minecraft services, but did not return a specific account restriction that Modrinth App recognizes.',
++			'Xbox services rejected the request to authorize this account for Minecraft services, but did not return a specific account restriction that HM Launch recognizes.',
+ 		stepsToFix: [
+ 			'Sign in with the <a href="https://www.minecraft.net/en-us/download">official Minecraft Launcher</a>',
+ 			'Complete any prompts shown by Microsoft, Xbox, or Minecraft',
+-			'Try signing in to Modrinth App again',
++			'Try signing in to HM Launch again',
+ 			'If the official launcher also fails, follow the error shown there or contact Xbox Support',
+ 		],
+ 	},
+diff --git a/apps/app-frontend/src/features/settings/account/privacy-settings.vue b/apps/app-frontend/src/features/settings/account/privacy-settings.vue
+index 62c6449279550917ef4699a064bed701ce9e0e86..2429d8a7c7d8634b127b015c448be6843ca63959 100644
+--- a/apps/app-frontend/src/features/settings/account/privacy-settings.vue
++++ b/apps/app-frontend/src/features/settings/account/privacy-settings.vue
+@@ -1,68 +1,19 @@
+ <script setup lang="ts">
+-import { RefreshCwIcon, Settings2Icon } from '@modrinth/assets'
+ import {
+-	Button,
+ 	defineMessages,
+ 	injectNotificationManager,
+-	injectPageContext,
+ 	Toggle,
+ 	useVIntl,
+ } from '@modrinth/ui'
+ import { ref, watch } from 'vue'
+ 
+-import { open_ads_consent_preferences } from '@/helpers/ads.js'
+ import { get, set } from '@/helpers/settings.ts'
+-import { resetAnalyticsInstallationId } from '@/platform/app-lib/settings/commands'
+ 
+ const { formatMessage } = useVIntl()
+-const { addNotification, handleError } = injectNotificationManager()
+-const { adConsentAvailable } = injectPageContext()
++const { handleError } = injectNotificationManager()
+ const settings = ref(await get())
+ 
+ const messages = defineMessages({
+-	adsConsentTitle: {
+-		id: 'app.ads-consent.title',
+-		defaultMessage: 'Your privacy and how ads support Modrinth',
+-	},
+-	adsConsentIntro: {
+-		id: 'app.settings.privacy.ads-consent.intro',
+-		defaultMessage:
+-			'Ads make Modrinth possible and fund creator payouts. Our partners may store or access cookies in the app to personalize ads and measure performance. You can opt out or manage your preferences below.',
+-	},
+-	adsConsentManage: {
+-		id: 'app.ads-consent.manage',
+-		defaultMessage: 'Manage preferences',
+-	},
+-	telemetryTitle: {
+-		id: 'app.settings.privacy.telemetry.title',
+-		defaultMessage: 'Telemetry',
+-	},
+-	enableTelemetryTitle: {
+-		id: 'app.settings.privacy.telemetry.enable.title',
+-		defaultMessage: 'Enable telemetry',
+-	},
+-	telemetryDescription: {
+-		id: 'app.settings.privacy.telemetry.description',
+-		defaultMessage:
+-			"Modrinth collects analytics and usage data, such as which features are used, to help us improve the app. This data isn't linked to your name, email, or Modrinth account. By disabling this option, you opt out and your data will no longer be collected.",
+-	},
+-	installationIdTitle: {
+-		id: 'app.settings.privacy.telemetry.installation-id.title',
+-		defaultMessage: 'Installation ID',
+-	},
+-	installationIdDescription: {
+-		id: 'app.settings.privacy.telemetry.installation-id.description',
+-		defaultMessage:
+-			"The installation ID is a randomly generated identifier for this copy of the Modrinth app. It isn't linked to your name, email, or account.",
+-	},
+-	resetInstallationId: {
+-		id: 'app.settings.privacy.telemetry.reset-installation-id',
+-		defaultMessage: 'Reset installation ID',
+-	},
+-	resetInstallationIdSuccessTitle: {
+-		id: 'app.settings.privacy.telemetry.reset-installation-id.success.title',
+-		defaultMessage: 'Installation ID reset',
+-	},
+ 	discordRichPresenceTitle: {
+ 		id: 'app.settings.privacy.discord-rich-presence.title',
+ 		defaultMessage: 'Discord Rich Presence',
+@@ -70,31 +21,10 @@ const messages = defineMessages({
+ 	discordRichPresenceDescription: {
+ 		id: 'app.settings.privacy.discord-rich-presence.description',
+ 		defaultMessage:
+-			'Show Modrinth App as your current activity on Discord. This does not affect Rich Presence added to instances by mods. Requires an app restart.',
++			'Show HM Launch as your current activity on Discord. This does not affect Rich Presence added to instances by mods. Requires an app restart.',
+ 	},
+ })
+ 
+-async function manageAdsPreferences() {
+-	await open_ads_consent_preferences().catch(handleError)
+-}
+-
+-const resettingInstallationId = ref(false)
+-
+-async function resetInstallationId() {
+-	resettingInstallationId.value = true
+-	try {
+-		await resetAnalyticsInstallationId()
+-		addNotification({
+-			type: 'success',
+-			title: formatMessage(messages.resetInstallationIdSuccessTitle),
+-		})
+-	} catch (error) {
+-		handleError(error as Error)
+-	} finally {
+-		resettingInstallationId.value = false
+-	}
+-}
+-
+ watch(
+ 	settings,
+ 	async () => {
+@@ -121,59 +51,4 @@ watch(
+ 		<Toggle id="disable-discord-rpc" v-model="settings.discord_rpc" />
+ 	</div>
+ 
+-	<div v-if="adConsentAvailable" class="mt-6">
+-		<h2 class="m-0 text-lg font-semibold text-contrast">
+-			{{ formatMessage(messages.adsConsentTitle) }}
+-		</h2>
+-		<div class="mt-2 flex flex-col gap-2.5 items-start">
+-			<Button @click="manageAdsPreferences">
+-				<Settings2Icon aria-hidden="true" />
+-				{{ formatMessage(messages.adsConsentManage) }}
+-			</Button>
+-			<div>
+-				{{ formatMessage(messages.adsConsentIntro) }}
+-			</div>
+-		</div>
+-	</div>
+-
+-	<section class="mt-8 border-0 border-t border-divider pt-6">
+-		<h2 class="m-0 text-xl font-semibold text-contrast">
+-			{{ formatMessage(messages.telemetryTitle) }}
+-		</h2>
+-		<div class="mt-4 flex flex-col gap-6">
+-			<div class="flex items-center justify-between gap-4">
+-				<div>
+-					<h3 id="enable-telemetry-label" class="m-0 text-lg font-semibold text-contrast">
+-						{{ formatMessage(messages.enableTelemetryTitle) }}
+-					</h3>
+-					<p id="enable-telemetry-description" class="m-0 mt-1">
+-						{{ formatMessage(messages.telemetryDescription) }}
+-					</p>
+-				</div>
+-				<Toggle
+-					id="opt-out-analytics"
+-					v-model="settings.telemetry"
+-					aria-labelledby="enable-telemetry-label"
+-					aria-describedby="enable-telemetry-description"
+-				/>
+-			</div>
+-
+-			<div class="select-none">
+-				<h3 class="m-0 text-lg font-semibold text-contrast">
+-					{{ formatMessage(messages.installationIdTitle) }}
+-				</h3>
+-				<p class="m-0 mt-1">
+-					{{ formatMessage(messages.installationIdDescription) }}
+-				</p>
+-				<Button
+-					class="mt-2.5"
+-					:disabled="!settings.telemetry || resettingInstallationId"
+-					@click="resetInstallationId"
+-				>
+-					<RefreshCwIcon aria-hidden="true" />
+-					{{ formatMessage(messages.resetInstallationId) }}
+-				</Button>
+-			</div>
+-		</div>
+-	</section>
+ </template>
+diff --git a/apps/app-frontend/src/features/settings/app-settings-modal/index.vue b/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
+index 56a83b1b9bf02c70aa7ec14f307eddb346ad3fd7..dc5c2d282a0d4c5773ffc3bdafcf3cbcaede5067 100644
+--- a/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
++++ b/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
+@@ -321,7 +321,7 @@ const messages = defineMessages({
+ 	},
+ 	appVersion: {
+ 		id: 'app.settings.app-version',
+-		defaultMessage: 'Modrinth App {version}',
++		defaultMessage: 'HM Launch {version} · Independent fork of Modrinth App',
+ 	},
+ 	macos: {
+ 		id: 'app.settings.operating-system.macos',
+diff --git a/apps/app-frontend/src/features/settings/display/behavior-settings.vue b/apps/app-frontend/src/features/settings/display/behavior-settings.vue
+index 3162b4c671b63f98aa531720c14c4ed97715a407..df2659a190023f5315731f6e92fdcbb32ae33dfc 100644
+--- a/apps/app-frontend/src/features/settings/display/behavior-settings.vue
++++ b/apps/app-frontend/src/features/settings/display/behavior-settings.vue
+@@ -59,7 +59,7 @@ const messages = defineMessages({
+ 	},
+ 	minimizeLauncherDescription: {
+ 		id: 'app.appearance-settings.minimize-launcher.description',
+-		defaultMessage: 'Minimize Modrinth App when Minecraft starts.',
++		defaultMessage: 'Minimize HM Launch when Minecraft starts.',
+ 	},
+ 	refocusOnGameCloseTitle: {
+ 		id: 'app.behavior-settings.refocus-on-game-close.title',
+@@ -67,7 +67,7 @@ const messages = defineMessages({
+ 	},
+ 	refocusOnGameCloseDescription: {
+ 		id: 'app.behavior-settings.refocus-on-game-close.description',
+-		defaultMessage: 'Bring Modrinth App to the foreground when Minecraft exits.',
++		defaultMessage: 'Bring HM Launch to the foreground when Minecraft exits.',
+ 	},
+ 	defaultLandingPageHome: {
+ 		id: 'app.appearance-settings.default-landing-page.home',
+diff --git a/apps/app-frontend/src/features/settings/system/resource-management-settings/app-directory/change-directory-modal.vue b/apps/app-frontend/src/features/settings/system/resource-management-settings/app-directory/change-directory-modal.vue
+index 0b79ef01e6b9b67bfb7bab38c985aa3730cadfec..e8fbe7136fe38efa3a13b607799b2eb6abab8849 100644
+--- a/apps/app-frontend/src/features/settings/system/resource-management-settings/app-directory/change-directory-modal.vue
++++ b/apps/app-frontend/src/features/settings/system/resource-management-settings/app-directory/change-directory-modal.vue
+@@ -49,7 +49,7 @@ const messages = defineMessages({
+ 	admonitionBody: {
+ 		id: 'app.settings.resource-management.app-directory.modal.admonition-body',
+ 		defaultMessage:
+-			"You won't be able to use Modrinth App while we move your data. This may take a while.",
++			"You won't be able to use HM Launch while we move your data. This may take a while.",
+ 	},
+ 	currentLabel: {
+ 		id: 'app.settings.resource-management.app-directory.modal.current',
+diff --git a/apps/app-frontend/src/features/settings/system/resource-management-settings/app-directory/index.vue b/apps/app-frontend/src/features/settings/system/resource-management-settings/app-directory/index.vue
+index f60b3c1f407d329f158796ed3e95700bc3cf158a..7c6c5a55b5b1d1114a4f0c1f0153c4e9c43a59fd 100644
+--- a/apps/app-frontend/src/features/settings/system/resource-management-settings/app-directory/index.vue
++++ b/apps/app-frontend/src/features/settings/system/resource-management-settings/app-directory/index.vue
+@@ -38,11 +38,11 @@ const messages = defineMessages({
+ 	},
+ 	description: {
+ 		id: 'app.settings.resource-management.app-directory.description',
+-		defaultMessage: 'Where Modrinth App stores instances and other files.',
++		defaultMessage: 'Where HM Launch stores instances and other files.',
+ 	},
+ 	pending: {
+ 		id: 'app.settings.resource-management.app-directory.pending',
+-		defaultMessage: 'Your app directory will move to {path} the next time Modrinth App opens.',
++		defaultMessage: 'Your app directory will move to {path} the next time HM Launch opens.',
+ 	},
+ 	cancelMove: {
+ 		id: 'app.settings.resource-management.app-directory.cancel-move',
+diff --git a/apps/app-frontend/src/features/settings/system/troubleshooting-settings.vue b/apps/app-frontend/src/features/settings/system/troubleshooting-settings.vue
+index e969decece946139cc00df56affba4f2e82117aa..65b20eb921e74fad4bc6b6948bf7e409f074c97f 100644
+--- a/apps/app-frontend/src/features/settings/system/troubleshooting-settings.vue
++++ b/apps/app-frontend/src/features/settings/system/troubleshooting-settings.vue
+@@ -1,7 +1,5 @@
+ <script setup lang="ts">
+ import {
+-	CheckIcon,
+-	CopyIcon,
+ 	DownloadIcon,
+ 	FolderOpenIcon,
+ 	LoaderCircleIcon,
+@@ -11,36 +9,27 @@ import {
+ 	Button,
+ 	defineMessages,
+ 	injectNotificationManager,
+-	injectPageContext,
+-	IntlFormatted,
+ 	Toggle,
+ 	useVIntl,
+ } from '@modrinth/ui'
+ import { useMutation, useQueryClient } from '@tanstack/vue-query'
+-import { openUrl } from '@tauri-apps/plugin-opener'
+ import { computed, ref } from 'vue'
+ 
+ import ConfirmModalWrapper from '@/components/ui/modal/ConfirmModalWrapper.vue'
+ import { useAppSettings } from '@/composables/use-app-settings.ts'
+ import { injectDebugInfoExports } from '@/features/debug-info/context'
+ import { troubleshootingMessages } from '@/features/debug-info/messages'
+-import { get_ads_debug_state } from '@/helpers/ads.js'
+ import { purge_cache_types } from '@/helpers/cache.js'
+ import { appSettingsKeys, get, set } from '@/helpers/settings.ts'
+ import { showAppDbBackupsFolder } from '@/helpers/utils.js'
+-import { useCopyAsPaste } from '@/shared/composables/use-copy-as-paste'
+ 
+ const { addNotification, handleError } = injectNotificationManager()
+ const { formatMessage } = useVIntl()
+-const { adConsentAvailable } = injectPageContext()
+ const appSettings = useAppSettings()
+ const debugInfoExports = injectDebugInfoExports()
+ const exportingDebugInfo = computed(() => debugInfoExports.isExporting())
+-const copyAsPaste = useCopyAsPaste()
+ const queryClient = useQueryClient()
+ const clearCacheConfirmModal = ref<InstanceType<typeof ConfirmModalWrapper> | null>(null)
+-const copyingAdDetails = ref(false)
+-const copiedAdDetails = ref(false)
+ 
+ const copyDetailsMutation = useMutation({
+ 	networkMode: 'always',
+@@ -67,31 +56,6 @@ const messages = defineMessages({
+ 		defaultMessage:
+ 			'Export app logs and diagnostic data to a ZIP file to share with Modrinth support.',
+ 	},
+-	reportAdTitle: {
+-		id: 'app.settings.troubleshooting.report-ad.title',
+-		defaultMessage: 'Report an ad',
+-	},
+-	reportAdDescription: {
+-		id: 'app.settings.troubleshooting.report-ad.description',
+-		defaultMessage:
+-			"Seen an inappropriate or offensive ad? Copy its details while it's showing and send them to <support>Modrinth Support</support>. We'll review it and remove it.",
+-	},
+-	copyAdDetails: {
+-		id: 'app.settings.troubleshooting.report-ad.copy',
+-		defaultMessage: 'Copy ad details',
+-	},
+-	copiedAdDetails: {
+-		id: 'app.settings.troubleshooting.report-ad.copied',
+-		defaultMessage: 'Copied',
+-	},
+-	noAdLoadedTitle: {
+-		id: 'app.settings.troubleshooting.report-ad.no-ad.title',
+-		defaultMessage: 'No ad found',
+-	},
+-	noAdLoadedText: {
+-		id: 'app.settings.troubleshooting.report-ad.no-ad.text',
+-		defaultMessage: 'Wait for the ad to load, then try again.',
+-	},
+ 	appCacheTitle: {
+ 		id: 'app.settings.resource-management.app-cache.title',
+ 		defaultMessage: 'App cache',
+@@ -179,44 +143,6 @@ async function handleExportDebugInfo() {
+ 		.catch(handleError)
+ }
+ 
+-function openSupport() {
+-	openUrl('https://support.modrinth.com')
+-}
+-
+-async function handleCopyAdDetails() {
+-	if (!adConsentAvailable.value) return
+-
+-	copyingAdDetails.value = true
+-
+-	try {
+-		const adReport = (await get_ads_debug_state()) as
+-			| ({ current_ad?: string } & Record<string, unknown>)
+-			| null
+-
+-		if (!adReport) {
+-			addNotification({
+-				type: 'error',
+-				title: formatMessage(messages.noAdLoadedTitle),
+-				text: formatMessage(messages.noAdLoadedText),
+-			})
+-			return
+-		}
+-
+-		const { current_ad: currentAd, ...info } = adReport
+-		await copyAsPaste(
+-			`CURRENT_AD: ${currentAd ?? 'unknown'}\n\nINFO:\n${JSON.stringify(info, null, 2)}`,
+-		)
+-
+-		copiedAdDetails.value = true
+-		setTimeout(() => {
+-			copiedAdDetails.value = false
+-		}, 3000)
+-	} catch (error) {
+-		handleError(error as Error)
+-	} finally {
+-		copyingAdDetails.value = false
+-	}
+-}
+ </script>
+ 
+ <template>
+@@ -277,39 +203,6 @@ async function handleCopyAdDetails() {
+ 				{{ formatMessage(messages.debugInfoDescription) }}
+ 			</p>
+ 		</div>
+-		<div class="flex flex-col gap-2.5">
+-			<h2 class="m-0 text-lg font-semibold text-contrast">
+-				{{ formatMessage(messages.reportAdTitle) }}
+-			</h2>
+-			<Button
+-				id="copy-ad-details"
+-				class="w-fit"
+-				:disabled="copyingAdDetails || copiedAdDetails || !adConsentAvailable"
+-				@click="handleCopyAdDetails"
+-			>
+-				<LoaderCircleIcon
+-					v-if="copyingAdDetails"
+-					class="motion-safe:animate-spin"
+-					aria-hidden="true"
+-				/>
+-				<CheckIcon v-else-if="copiedAdDetails" class="text-green" aria-hidden="true" />
+-				<CopyIcon v-else aria-hidden="true" />
+-				{{ formatMessage(copiedAdDetails ? messages.copiedAdDetails : messages.copyAdDetails) }}
+-			</Button>
+-			<p class="m-0 leading-tight text-secondary">
+-				<IntlFormatted :message-id="messages.reportAdDescription">
+-					<template #support="{ children }">
+-						<button
+-							type="button"
+-							class="inline cursor-pointer border-0 bg-transparent p-0 text-[length:inherit] leading-[inherit] text-blue hover:underline"
+-							@click="openSupport"
+-						>
+-							<component :is="() => children" />
+-						</button>
+-					</template>
+-				</IntlFormatted>
+-			</p>
+-		</div>
+ 		<div class="flex items-center justify-between gap-4">
+ 			<div>
+ 				<h2 class="m-0 text-lg font-semibold text-contrast">
+diff --git a/apps/app-frontend/src/helpers/ads.js b/apps/app-frontend/src/helpers/ads.js
+deleted file mode 100644
+index 351e95b97c6d52f08b9c64bac8ac648dfb6b2d15..0000000000000000000000000000000000000000
+--- a/apps/app-frontend/src/helpers/ads.js
++++ /dev/null
+@@ -1,62 +0,0 @@
+-import { invoke } from '@tauri-apps/api/core'
+-
+-import { useSidebarSize } from '@/app/shell/sidebar/sidebar-size'
+-
+-export async function init_ads_window(overrideShown = false) {
+-	return await invoke('plugin:ads|init_ads_window', {
+-		overrideShown,
+-		dpr: window.devicePixelRatio,
+-		size: useSidebarSize().adSize.value,
+-	})
+-}
+-
+-let adsWindowHoldUpdate = Promise.resolve()
+-
+-async function update_ads_window_hold(acquire) {
+-	adsWindowHoldUpdate = adsWindowHoldUpdate
+-		.catch(() => {})
+-		.then(() =>
+-			invoke('plugin:ads|update_ads_window_hold', {
+-				acquire,
+-				dpr: window.devicePixelRatio,
+-			}),
+-		)
+-
+-	return await adsWindowHoldUpdate
+-}
+-
+-export async function take_ads_window_hold() {
+-	return await update_ads_window_hold(true)
+-}
+-
+-export async function release_ads_window_hold() {
+-	return await update_ads_window_hold(false)
+-}
+-
+-export async function hide_ads_window(reset) {
+-	return await invoke('plugin:ads|hide_ads_window', { reset })
+-}
+-
+-export async function should_show_ads_consent_popup() {
+-	return await invoke('plugin:ads|should_show_ads_consent_popup')
+-}
+-
+-export async function perform_ads_consent_action(action) {
+-	return await invoke('plugin:ads|perform_ads_consent_action', { action })
+-}
+-
+-export async function open_ads_consent_preferences() {
+-	return await invoke('plugin:ads|open_ads_consent_preferences')
+-}
+-
+-export async function record_ads_click() {
+-	return await invoke('plugin:ads|record_ads_click')
+-}
+-
+-export async function open_ads_link(path, origin) {
+-	return await invoke('plugin:ads|open_link', { path, origin })
+-}
+-
+-export async function get_ads_debug_state() {
+-	return await invoke('plugin:ads|get_ads_debug_state')
+-}
+diff --git a/apps/app-frontend/src/helpers/error-reporting.ts b/apps/app-frontend/src/helpers/error-reporting.ts
+deleted file mode 100644
+index bb20aa9c41aa56e134d702ba7a9a8fd9953776b1..0000000000000000000000000000000000000000
+--- a/apps/app-frontend/src/helpers/error-reporting.ts
++++ /dev/null
+@@ -1,66 +0,0 @@
+-import type { App } from 'vue'
+-import type { Router } from 'vue-router'
+-
+-export function setupErrorReporting(app: App, router: Router): void {
+-	if (!import.meta.env.PROD) return
+-
+-	const previousHandler = app.config.errorHandler
+-	let pending: Promise<typeof import('@sentry/vue')> | undefined
+-	let queuedErrors = 0
+-
+-	function removeListeners() {
+-		window.removeEventListener('pointerdown', activate)
+-		window.removeEventListener('keydown', activate)
+-		window.removeEventListener('error', onError)
+-		window.removeEventListener('unhandledrejection', onRejection)
+-	}
+-
+-	function load() {
+-		pending ??= import('@sentry/vue').then((sentry) => {
+-			app.config.errorHandler = previousHandler
+-			sentry.init({
+-				app,
+-				dsn: 'https://9508775ee5034536bc70433f5f531dd4@o485889.ingest.us.sentry.io/4504579615227904',
+-				integrations: [sentry.browserTracingIntegration({ router })],
+-				tracesSampleRate: 0.1,
+-			})
+-			removeListeners()
+-			return sentry
+-		})
+-		return pending
+-	}
+-
+-	function capture(error: unknown) {
+-		if (queuedErrors >= 20) return
+-		queuedErrors++
+-		void load()
+-			.then((sentry) => sentry.captureException(error))
+-			.catch(() => {})
+-			.finally(() => {
+-				queuedErrors--
+-			})
+-	}
+-
+-	function onError(event: ErrorEvent) {
+-		capture(event.error ?? event.message)
+-	}
+-
+-	function onRejection(event: PromiseRejectionEvent) {
+-		capture(event.reason)
+-	}
+-
+-	function activate() {
+-		void load().catch(() => {})
+-	}
+-
+-	app.config.errorHandler = (error, instance, info) => {
+-		if (previousHandler) previousHandler(error, instance, info)
+-		else console.error(error)
+-		capture(error)
+-	}
+-	window.addEventListener('error', onError)
+-	window.addEventListener('unhandledrejection', onRejection)
+-	window.addEventListener('pointerdown', activate, { once: true, passive: true })
+-	window.addEventListener('keydown', activate, { once: true })
+-	app.onUnmount(removeListeners)
+-}
+diff --git a/apps/app-frontend/src/helpers/utils.js b/apps/app-frontend/src/helpers/utils.js
+index f6e99d31f1bdf0ad54996a2948acc7f54ee81baa..77263edacf15f767ea10d809354773773551c7ba 100644
+--- a/apps/app-frontend/src/helpers/utils.js
++++ b/apps/app-frontend/src/helpers/utils.js
+@@ -50,7 +50,7 @@ export async function showLauncherLogsFolder() {
+ 
+ export async function createInstanceShortcut(instanceName, instanceId, options = {}) {
+ 	const outputPath = await save({
+-		defaultPath: `Modrinth - ${instanceName}`,
++		defaultPath: `HM Launch - ${instanceName}`,
+ 	})
+ 
+ 	if (!outputPath) return null
+diff --git a/apps/app-frontend/src/locales/en-US/index.json b/apps/app-frontend/src/locales/en-US/index.json
+index d72b8ce31d1f93a3606085e49daffc87be565466..e62d2b9662f7a15b9d86615c3161e3515f8895c7 100644
+--- a/apps/app-frontend/src/locales/en-US/index.json
++++ b/apps/app-frontend/src/locales/en-US/index.json
+@@ -128,21 +128,6 @@
+   "app.action-bar.view-logs": {
+     "message": "View logs"
+   },
+-  "app.ads-consent.accept": {
+-    "message": "Accept all"
+-  },
+-  "app.ads-consent.body": {
+-    "message": "Ads make Modrinth possible and fund creator payouts. Our partners may store or access cookies in the app to personalize ads and measure performance."
+-  },
+-  "app.ads-consent.manage": {
+-    "message": "Manage preferences"
+-  },
+-  "app.ads-consent.reject": {
+-    "message": "Reject all"
+-  },
+-  "app.ads-consent.title": {
+-    "message": "Your privacy and how ads support Modrinth"
+-  },
+   "app.appearance-settings.compact-mode.description": {
+     "message": "Display library instances in a compact row layout."
+   },
+@@ -162,7 +147,7 @@
+     "message": "Hide nametag"
+   },
+   "app.appearance-settings.minimize-launcher.description": {
+-    "message": "Minimize Modrinth App when Minecraft starts."
++    "message": "Minimize HM Launch when Minecraft starts."
+   },
+   "app.appearance-settings.minimize-launcher.title": {
+     "message": "Minimize app"
+@@ -219,7 +204,7 @@
+     "message": "Hidden instances"
+   },
+   "app.behavior-settings.refocus-on-game-close.description": {
+-    "message": "Bring Modrinth App to the foreground when Minecraft exits."
++    "message": "Bring HM Launch to the foreground when Minecraft exits."
+   },
+   "app.behavior-settings.refocus-on-game-close.title": {
+     "message": "Refocus app when Minecraft closes"
+@@ -1797,7 +1782,7 @@
+     "message": "Share servers with friends"
+   },
+   "app.settings.app-version": {
+-    "message": "Modrinth App {version}"
++    "message": "HM Launch {version} · Independent fork of Modrinth App"
+   },
+   "app.settings.default-instance-options.environment-variables.description": {
+     "message": "Environment variables set when launching an instance."
+@@ -2906,36 +2891,12 @@
+   "app.settings.operating-system.macos": {
+     "message": "macOS"
+   },
+-  "app.settings.privacy.ads-consent.intro": {
+-    "message": "Ads make Modrinth possible and fund creator payouts. Our partners may store or access cookies in the app to personalize ads and measure performance. You can opt out or manage your preferences below."
+-  },
+   "app.settings.privacy.discord-rich-presence.description": {
+-    "message": "Show Modrinth App as your current activity on Discord. This does not affect Rich Presence added to instances by mods. Requires an app restart."
++    "message": "Show HM Launch as your current activity on Discord. This does not affect Rich Presence added to instances by mods. Requires an app restart."
+   },
+   "app.settings.privacy.discord-rich-presence.title": {
+     "message": "Discord Rich Presence"
+   },
+-  "app.settings.privacy.telemetry.description": {
+-    "message": "Modrinth collects analytics and usage data, such as which features are used, to help us improve the app. This data isn't linked to your name, email, or Modrinth account. By disabling this option, you opt out and your data will no longer be collected."
+-  },
+-  "app.settings.privacy.telemetry.enable.title": {
+-    "message": "Enable telemetry"
+-  },
+-  "app.settings.privacy.telemetry.installation-id.description": {
+-    "message": "The installation ID is a randomly generated identifier for this copy of the Modrinth app. It isn't linked to your name, email, or account."
+-  },
+-  "app.settings.privacy.telemetry.installation-id.title": {
+-    "message": "Installation ID"
+-  },
+-  "app.settings.privacy.telemetry.reset-installation-id": {
+-    "message": "Reset installation ID"
+-  },
+-  "app.settings.privacy.telemetry.reset-installation-id.success.title": {
+-    "message": "Installation ID reset"
+-  },
+-  "app.settings.privacy.telemetry.title": {
+-    "message": "Telemetry"
+-  },
+   "app.settings.resource-management.always-show-copy-details.description": {
+     "message": "Show the Inspect details action while an install is queued or running. It is always available for failed or interrupted installs."
+   },
+@@ -2970,10 +2931,10 @@
+     "message": "Change to default"
+   },
+   "app.settings.resource-management.app-directory.description": {
+-    "message": "Where Modrinth App stores instances and other files."
++    "message": "Where HM Launch stores instances and other files."
+   },
+   "app.settings.resource-management.app-directory.modal.admonition-body": {
+-    "message": "You won't be able to use Modrinth App while we move your data. This may take a while."
++    "message": "You won't be able to use HM Launch while we move your data. This may take a while."
+   },
+   "app.settings.resource-management.app-directory.modal.admonition-header": {
+     "message": "All your files will be moved"
+@@ -3036,7 +2997,7 @@
+     "message": "Failed to copy path"
+   },
+   "app.settings.resource-management.app-directory.pending": {
+-    "message": "Your app directory will move to {path} the next time Modrinth App opens."
++    "message": "Your app directory will move to {path} the next time HM Launch opens."
+   },
+   "app.settings.resource-management.app-directory.title": {
+     "message": "App directory"
+@@ -3461,24 +3422,6 @@
+   "app.settings.troubleshooting.clear-cache.confirm.title": {
+     "message": "Clear the app cache?"
+   },
+-  "app.settings.troubleshooting.report-ad.copied": {
+-    "message": "Copied"
+-  },
+-  "app.settings.troubleshooting.report-ad.copy": {
+-    "message": "Copy ad details"
+-  },
+-  "app.settings.troubleshooting.report-ad.description": {
+-    "message": "Seen an inappropriate or offensive ad? Copy its details while it's showing and send them to <support>Modrinth Support</support>. We'll review it and remove it."
+-  },
+-  "app.settings.troubleshooting.report-ad.no-ad.text": {
+-    "message": "Wait for the ad to load, then try again."
+-  },
+-  "app.settings.troubleshooting.report-ad.no-ad.title": {
+-    "message": "No ad found"
+-  },
+-  "app.settings.troubleshooting.report-ad.title": {
+-    "message": "Report an ad"
+-  },
+   "app.shared-instance-publish.preparing": {
+     "message": "Preparing update…"
+   },
+@@ -3677,21 +3620,6 @@
+   "app.splash.moving-app-directory": {
+     "message": "Moving your app directory..."
+   },
+-  "app.survey.body": {
+-    "message": "Would you mind answering a few questions about your experience with Modrinth App?"
+-  },
+-  "app.survey.footer": {
+-    "message": "This feedback will go directly to the Modrinth team and help guide future updates!"
+-  },
+-  "app.survey.no-thanks": {
+-    "message": "No thanks"
+-  },
+-  "app.survey.take-survey": {
+-    "message": "Take survey"
+-  },
+-  "app.survey.title": {
+-    "message": "Hey there Modrinth user!"
+-  },
+   "app.sync-instances-update.choose-source.data-packs": {
+     "message": "Choose which instance to copy your data packs from. These packs are only used for the initial sync, and you can edit them from any instance afterward."
+   },
+@@ -3777,13 +3705,10 @@
+     "message": "Synced resource packs"
+   },
+   "app.update-popup.body.download-complete": {
+-    "message": "Modrinth App v{version} has finished downloading. Reload to update now, or automatically when you close Modrinth App."
+-  },
+-  "app.update-popup.body.linux": {
+-    "message": "Modrinth App v{version} is available. Use your package manager to update for the latest features and fixes!"
++    "message": "HM Launch v{version} has finished downloading. Reload to update now, or automatically when you close Modrinth App."
+   },
+   "app.update-popup.body.metered": {
+-    "message": "Modrinth App v{version} is available now! Since you're on a metered network, we didn't automatically download it."
++    "message": "HM Launch v{version} is available now! Since you're on a metered network, we didn't automatically download it."
+   },
+   "app.update-popup.changelog": {
+     "message": "Changelog"
+diff --git a/apps/app-frontend/src/main.js b/apps/app-frontend/src/main.js
+index 75fabdca67b27985800f0e4492ac83b1ae993a1f..646d818acf1f9cb3cc55855d73b5ccc5565f480c 100644
+--- a/apps/app-frontend/src/main.js
++++ b/apps/app-frontend/src/main.js
+@@ -8,7 +8,6 @@ import { createApp } from 'vue'
+ import App from '@/App.vue'
+ import { setupMarkdownYoutubeEmbeds } from '@/app/runtime/markdown-youtube-embeds'
+ import { overlayScrollbarsDirective } from '@/directives/overlayScrollbars'
+-import { setupErrorReporting } from '@/helpers/error-reporting'
+ import { debugStartup, traceStartupStep } from '@/helpers/startup-debug'
+ import i18nPlugin from '@/plugins/i18n'
+ import i18nDebugPlugin from '@/plugins/i18n-debug'
+@@ -17,7 +16,6 @@ import router from '@/routes'
+ debugStartup('Frontend entry module evaluated')
+ setupMarkdownYoutubeEmbeds()
+ const app = createApp(App)
+-setupErrorReporting(app, router)
+ 
+ focusManager.setEventListener((setFocused) => {
+ 	const unlisten = getCurrentWindow().onFocusChanged(({ payload }) => setFocused(payload))
+diff --git a/apps/app-frontend/src/platform/adapters/hosting/manage/layout.vue b/apps/app-frontend/src/platform/adapters/hosting/manage/layout.vue
+index 80335a3dbcf56d98e9117518d7278e8e8ad34519..e3168f7ee88278a928526f25200369f193aae2fe 100644
+--- a/apps/app-frontend/src/platform/adapters/hosting/manage/layout.vue
++++ b/apps/app-frontend/src/platform/adapters/hosting/manage/layout.vue
+@@ -6,6 +6,7 @@
+ 			:reload-page="() => router.go(0)"
+ 			:resolve-viewer="resolveViewer"
+ 			:show-copy-id-action="appSettings.devMode"
++			:enable-surveys="false"
+ 			:site-url="config.siteUrl"
+ 			:auth-user="authUser"
+ 			:navigate-to-billing="() => openUrl('https://modrinth.com/settings/billing')"
+diff --git a/apps/app-frontend/src/platform/app-lib/settings/commands.ts b/apps/app-frontend/src/platform/app-lib/settings/commands.ts
+index 70dd17b2d669e20e159d68140eab6dcd1de0f4cc..4c9d89f8a332305c220a62a86db72ad362106621 100644
+--- a/apps/app-frontend/src/platform/app-lib/settings/commands.ts
++++ b/apps/app-frontend/src/platform/app-lib/settings/commands.ts
+@@ -7,8 +7,3 @@ export function getDefaultAppDirectory(): Promise<string> {
+ export function getSandboxUnavailableReason(): Promise<string | null> {
+ 	return invoke('plugin:settings|settings_sandbox_unavailable_reason')
+ }
+-
+-/** Replaces the analytics installation ID with a new random one and returns it. */
+-export function resetAnalyticsInstallationId(): Promise<string> {
+-	return invoke('plugin:settings|reset_analytics_installation_id')
+-}
+diff --git a/apps/app-frontend/src/providers/setup/image-viewer-editor.ts b/apps/app-frontend/src/providers/setup/image-viewer-editor.ts
+index 8d09016e96c3407ee229577ddf9ac3319cc1d5b1..198e5ea71646695e0346b4070d7b01dc2c3a1104 100644
+--- a/apps/app-frontend/src/providers/setup/image-viewer-editor.ts
++++ b/apps/app-frontend/src/providers/setup/image-viewer-editor.ts
+@@ -5,7 +5,6 @@ import {
+ } from '@modrinth/ui'
+ import { readFile } from '@tauri-apps/plugin-fs'
+ 
+-import { release_ads_window_hold, take_ads_window_hold } from '@/helpers/ads.js'
+ 
+ export function setupImageViewerEditorProvider() {
+ 	provideImageViewerEditor({
+@@ -14,7 +13,5 @@ export function setupImageViewerEditorProvider() {
+ 				source: new Blob([await readFile(source.path)], { type: 'image/png' }),
+ 			}
+ 		},
+-		onShow: take_ads_window_hold,
+-		onHide: release_ads_window_hold,
+ 	})
+ }
+diff --git a/packages/ui/src/layouts/wrapped/hosting/manage/root.vue b/packages/ui/src/layouts/wrapped/hosting/manage/root.vue
+index 3cbbc15d911ad8aea77aa459157f3836edda6979..aa06a750121c57f377133a6e4b50153fe26b3f9b 100644
+--- a/packages/ui/src/layouts/wrapped/hosting/manage/root.vue
++++ b/packages/ui/src/layouts/wrapped/hosting/manage/root.vue
+@@ -462,6 +462,7 @@ const props = withDefaults(
+ 		showCopyIdAction?: boolean
+ 		showAdvancedDebugInfo?: boolean
+ 		showUptime?: boolean
++		enableSurveys?: boolean
+ 		additionalTabs?: Tab[]
+ 		stripePublishableKey?: string
+ 		siteUrl?: string
+@@ -483,6 +484,7 @@ const props = withDefaults(
+ 		showCopyIdAction: false,
+ 		showAdvancedDebugInfo: false,
+ 		showUptime: true,
++		enableSurveys: true,
+ 		additionalTabs: () => [],
+ 		stripePublishableKey: undefined,
+ 		siteUrl: undefined,
+@@ -1500,9 +1502,11 @@ onMounted(() => {
+ 		},
+ 	)
+ 
+-	loadTallyScript()
+-	if (surveyNotice.value) {
+-		showSurvey()
++	if (props.enableSurveys) {
++		loadTallyScript()
++		if (surveyNotice.value) {
++			showSurvey()
++		}
+ 	}
+ 
+ 	if (route.query.openSettings) {

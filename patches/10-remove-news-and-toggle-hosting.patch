@@ -1,0 +1,257 @@
+diff --git a/apps/app-frontend/src/App.vue b/apps/app-frontend/src/App.vue
+index 9cd8fe1856c485b3d5683dc5af17e538b810225b..bf4c8d56a4cec9d5b048d363214cca5e2b3d4c72 100644
+--- a/apps/app-frontend/src/App.vue
++++ b/apps/app-frontend/src/App.vue
+@@ -71,7 +71,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+ import { RouterView, useRoute, useRouter } from 'vue-router'
+ 
+ import { getReusableStoredAccount } from '@/app/runtime/reusable-stored-account'
+-import { useLaunchAppearance } from '@/composables/use-launch-appearance'
++import { showHostingTab, useLaunchAppearance } from '@/composables/use-launch-appearance'
+ import { useAppZoom } from '@/app/runtime/use-app-zoom'
+ import { useRouteLoading } from '@/app/runtime/use-route-loading'
+ import { useSharedInstanceLockSync } from '@/app/runtime/use-shared-instance-lock-sync'
+@@ -1864,6 +1864,7 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
+ 				<ImageIcon />
+ 			</NavButton>
+ 			<NavButton
++				v-if="showHostingTab"
+ 				v-tooltip.right="formatMessage(messages.modrinthHosting)"
+ 				to="/hosting/manage"
+ 				:is-primary="(r) => r.path === '/hosting/manage' || r.path === '/hosting/manage/'"
+diff --git a/apps/app-frontend/src/app/shell/sidebar/index.vue b/apps/app-frontend/src/app/shell/sidebar/index.vue
+index 17850926c8b92a0d876b8671f802c136dee7443f..878a7490cc501b9c5f4c9096b57bf540ef5034c1 100644
+--- a/apps/app-frontend/src/app/shell/sidebar/index.vue
++++ b/apps/app-frontend/src/app/shell/sidebar/index.vue
+@@ -3,13 +3,11 @@ import { defineMessages, useScrollIndicator, useVIntl } from '@modrinth/ui'
+ import { OverlayScrollbars } from 'overlayscrollbars'
+ import { computed, onMounted, onScopeDispose, ref } from 'vue'
+ 
+-import { showNews } from '@/composables/use-launch-appearance'
+ import { useTheme } from '@/composables/use-theme'
+ import PrideFundraiserBanner from '@/features/campaigns/pride-fundraiser-banner.vue'
+ import FriendsList from '@/features/friends/friends-list/index.vue'
+ import AccountsCard from '@/features/minecraft-accounts/accounts-card.vue'
+ import type { MinecraftAccountsActions } from '@/features/minecraft-accounts/context'
+-import NewsSidebar from '@/features/news/news-sidebar.vue'
+ import OnboardingChecklist from '@/features/onboarding/checklist.vue'
+ import type { ModrinthCredentials } from '@/helpers/mr_auth'
+ import { injectOnboardingChecklist } from '@/providers/onboarding-checklist'
+@@ -128,10 +126,7 @@ const messages = defineMessages({
+ 						</Suspense>
+ 					</section>
+ 					<div v-show="showFriendsList" class="sidebar-divider" aria-hidden="true" />
+-					<PrideFundraiserBanner
+-						class="px-4 py-2 after:mt-4 after:block after:border-0 after:border-t after:border-solid after:border-surface-5 after:content-['']"
+-					/>
+-					<NewsSidebar v-if="showNews" />
++					<PrideFundraiserBanner class="px-4 py-2" />
+ 				</div>
+ 			</div>
+ 			<div
+diff --git a/apps/app-frontend/src/composables/use-launch-appearance.ts b/apps/app-frontend/src/composables/use-launch-appearance.ts
+index 8731eeff43ff54ac84f1b67f0b849c8e4ff9fc06..57dcd08e3f81841a9c354490303727187b83afbc 100644
+--- a/apps/app-frontend/src/composables/use-launch-appearance.ts
++++ b/apps/app-frontend/src/composables/use-launch-appearance.ts
+@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
+ 
+ import { useTheme } from './use-theme'
+ 
+-export const showNews = useStorage('hm-launch.show-news', true)
++export const showHostingTab = useStorage('hm-launch.show-hosting-tab', true)
+ export const accent = useStorage('hm-launch.accent', '')
+ export const curseForgeAccent = '#f16436'
+ 
+diff --git a/apps/app-frontend/src/features/news/news-sidebar.vue b/apps/app-frontend/src/features/news/news-sidebar.vue
+deleted file mode 100644
+index e43fad1d99e99bb7e9a2727fc6fdfe2f0046f3f8..0000000000000000000000000000000000000000
+--- a/apps/app-frontend/src/features/news/news-sidebar.vue
++++ /dev/null
+@@ -1,48 +0,0 @@
+-<script setup lang="ts">
+-import { ExternalIcon } from '@modrinth/assets'
+-import { ButtonLink, defineMessages, NewsArticleCard, useVIntl } from '@modrinth/ui'
+-import { useQuery } from '@tanstack/vue-query'
+-import { watch } from 'vue'
+-
+-import { newsArticlesQueryOptions } from './queries'
+-
+-const { formatMessage } = useVIntl()
+-const messages = defineMessages({
+-	news: {
+-		id: 'app.news.title',
+-		defaultMessage: 'News',
+-	},
+-	viewAllNews: {
+-		id: 'app.news.view-all',
+-		defaultMessage: 'View all news',
+-	},
+-})
+-
+-const { data: news, error } = useQuery({
+-	...newsArticlesQueryOptions(),
+-	select: (articles) => articles.slice(0, 4),
+-})
+-
+-watch(error, (error) => {
+-	if (error) console.error('Failed to fetch news articles', error)
+-})
+-</script>
+-
+-<template>
+-	<section v-if="news && news.length > 0" class="px-4 py-2">
+-		<div class="mb-2 flex h-6 items-center">
+-			<h3 class="m-0 min-w-0 truncate text-base font-semibold text-contrast">
+-				{{ formatMessage(messages.news) }}
+-			</h3>
+-		</div>
+-		<div class="flex flex-col gap-4">
+-			<NewsArticleCard v-for="item in news" :key="item.path" :article="item" />
+-		</div>
+-		<div class="mt-4 flex justify-center">
+-			<ButtonLink type="colored" color="brand" href="https://modrinth.com/news" target="_blank">
+-				{{ formatMessage(messages.viewAllNews) }}
+-				<ExternalIcon />
+-			</ButtonLink>
+-		</div>
+-	</section>
+-</template>
+diff --git a/apps/app-frontend/src/features/news/queries.ts b/apps/app-frontend/src/features/news/queries.ts
+deleted file mode 100644
+index b6ea3612a92529bce9bd8f55c72c0038a628a059..0000000000000000000000000000000000000000
+--- a/apps/app-frontend/src/features/news/queries.ts
++++ /dev/null
+@@ -1,27 +0,0 @@
+-import type { NewsArticle } from '@modrinth/ui'
+-import { queryOptions } from '@tanstack/vue-query'
+-
+-type NewsFeedArticle = Omit<NewsArticle, 'path'> & { link: string }
+-
+-export const newsKeys = {
+-	articles: ['news', 'articles'] as const,
+-}
+-
+-export function newsArticlesQueryOptions() {
+-	return queryOptions({
+-		queryKey: newsKeys.articles,
+-		queryFn: async ({ signal }): Promise<NewsArticle[]> => {
+-			const response = await fetch('https://modrinth.com/news/feed/articles.json', { signal })
+-			if (!response.ok) {
+-				throw new Error(`Failed to fetch news articles: HTTP ${response.status}`)
+-			}
+-			const feed: { articles?: NewsFeedArticle[] } | null = await response.json()
+-			return (feed?.articles ?? []).map((article) => ({ ...article, path: article.link }))
+-		},
+-		staleTime: Infinity,
+-		retry: false,
+-		refetchOnMount: false,
+-		refetchOnWindowFocus: false,
+-		refetchOnReconnect: false,
+-	})
+-}
+diff --git a/apps/app-frontend/src/features/settings/display/behavior-settings.vue b/apps/app-frontend/src/features/settings/display/behavior-settings.vue
+index 11b8e8d644c7a57984da98ea3b9f01ffb8dc29d7..cde783e3d12a6091ff344d9bc442003049e35521 100644
+--- a/apps/app-frontend/src/features/settings/display/behavior-settings.vue
++++ b/apps/app-frontend/src/features/settings/display/behavior-settings.vue
+@@ -10,8 +10,8 @@ import {
+ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+ import { computed } from 'vue'
+ 
+-import { showNews } from '@/composables/use-launch-appearance'
+ import { useAppSettings } from '@/composables/use-app-settings.ts'
++import { showHostingTab } from '@/composables/use-launch-appearance'
+ import HiddenInstancesSettings from '@/features/settings/display/hidden-instances-settings/index.vue'
+ import {
+ 	type AppSettings,
+@@ -29,9 +29,13 @@ const { updatePreferences } = injectUserPreferences()
+ const queryClient = useQueryClient()
+ 
+ const messages = defineMessages({
+-	news: {
+-		id: 'app.behavior-settings.news',
+-		defaultMessage: 'Show news in the sidebar',
++	showHostingTabTitle: {
++		id: 'app.behavior-settings.show-hosting-tab.title',
++		defaultMessage: 'Show Modrinth Hosting tab',
++	},
++	showHostingTabDescription: {
++		id: 'app.behavior-settings.show-hosting-tab.description',
++		defaultMessage: 'Show the Modrinth Hosting tab in the left sidebar on this device.',
+ 	},
+ 	syncAcrossDevicesTitle: {
+ 		id: 'app.behavior-settings.sync-across-devices.title',
+@@ -294,6 +298,23 @@ function updateSetting<K extends BehaviorSettingKey>(key: K, value: AppSettings[
+ 					@update:model-value="updateSetting('toggle_sidebar', $event)"
+ 				/>
+ 			</div>
++
++			<div class="flex items-center justify-between gap-4">
++				<div>
++					<h3 id="show-hosting-tab-label" class="m-0 text-lg font-semibold text-contrast">
++						{{ formatMessage(messages.showHostingTabTitle) }}
++					</h3>
++					<p id="show-hosting-tab-description" class="m-0 mt-1">
++						{{ formatMessage(messages.showHostingTabDescription) }}
++					</p>
++				</div>
++				<Toggle
++					id="show-hosting-tab"
++					v-model="showHostingTab"
++					aria-labelledby="show-hosting-tab-label"
++					aria-describedby="show-hosting-tab-description"
++				/>
++			</div>
+ 		</div>
+ 	</section>
+ 
+@@ -385,11 +406,5 @@ function updateSetting<K extends BehaviorSettingKey>(key: K, value: AppSettings[
+ 		</div>
+ 	</section>
+ 
+-	<div class="flex items-center justify-between gap-4 py-6">
+-		<label for="sidebar-news" class="font-semibold text-contrast">
+-			{{ formatMessage(messages.news) }}
+-		</label>
+-		<Toggle id="sidebar-news" v-model="showNews" />
+-	</div>
+ 	<HiddenInstancesSettings />
+ </template>
+diff --git a/apps/app-frontend/src/locales/en-US/index.json b/apps/app-frontend/src/locales/en-US/index.json
+index 4d72330f2e643790b72740ed60a093434408203a..1f7432efcb374a30f0f70ee68766fb18d9e00647 100644
+--- a/apps/app-frontend/src/locales/en-US/index.json
++++ b/apps/app-frontend/src/locales/en-US/index.json
+@@ -212,15 +212,18 @@
+   "app.behavior-settings.hidden-instances.title": {
+     "message": "Hidden instances"
+   },
+-  "app.behavior-settings.news": {
+-    "message": "Show news in the sidebar"
+-  },
+   "app.behavior-settings.refocus-on-game-close.description": {
+     "message": "Bring HM Launch to the foreground when Minecraft exits."
+   },
+   "app.behavior-settings.refocus-on-game-close.title": {
+     "message": "Refocus app when Minecraft closes"
+   },
++  "app.behavior-settings.show-hosting-tab.description": {
++    "message": "Show the Modrinth Hosting tab in the left sidebar on this device."
++  },
++  "app.behavior-settings.show-hosting-tab.title": {
++    "message": "Show Modrinth Hosting tab"
++  },
+   "app.behavior-settings.startup-and-navigation.title": {
+     "message": "Startup and navigation"
+   },
+@@ -1649,12 +1652,6 @@
+   "app.navigation.next-image": {
+     "message": "Next image"
+   },
+-  "app.news.title": {
+-    "message": "News"
+-  },
+-  "app.news.view-all": {
+-    "message": "View all news"
+-  },
+   "app.notification.warning": {
+     "message": "Warning"
+   },

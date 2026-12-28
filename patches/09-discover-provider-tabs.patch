@@ -1,0 +1,217 @@
+diff --git a/apps/app-frontend/src/features/browse/pages/BrowsePage.vue b/apps/app-frontend/src/features/browse/pages/BrowsePage.vue
+index 0f822bd4867fbd17e16b853ca59de95938df579e..ad9fed02fb9c8c32c22226d75c3540d10654370b 100644
+--- a/apps/app-frontend/src/features/browse/pages/BrowsePage.vue
++++ b/apps/app-frontend/src/features/browse/pages/BrowsePage.vue
+@@ -13,7 +13,6 @@ import {
+ 	useVIntl,
+ } from '@modrinth/ui'
+ import { ref } from 'vue'
+-import { useRoute } from 'vue-router'
+ 
+ import { useAppSettings } from '@/composables/use-app-settings.ts'
+ import InstanceHeaderBadges from '@/features/instances/InstanceHeaderBadges.vue'
+@@ -33,7 +32,6 @@ const messages = defineMessages({
+ 
+ const { formatMessage } = useVIntl()
+ const appSettings = useAppSettings()
+-const route = useRoute()
+ 
+ const setupModal = ref<ServerSetupModalHandle | null>(null)
+ const browseTags = useBrowseTags()
+@@ -48,20 +46,7 @@ const { contextMenuRef } = useAppBrowseManager({ tags: browseTags.tags, targets
+ </script>
+ 
+ <template>
+-	<div class="flex flex-col gap-2 p-6">
+-		<div v-if="!server.isServerContext.value && !route.query.from" class="flex items-center gap-3">
+-			<span class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-inverted">Modrinth</span>
+-			<RouterLink
+-				:to="{
+-					name: 'CurseForge',
+-					params: { kind: route.params.projectType },
+-					query: route.query.i ? { i: route.query.i } : {},
+-				}"
+-				class="rounded-lg px-4 py-2 text-secondary hover:text-brand"
+-			>
+-				CurseForge
+-			</RouterLink>
+-		</div>
++	<div class="flex flex-col gap-2">
+ 		<StickyBrowseHeader v-if="target" class="mb-2">
+ 			<BrowseInstallHeader
+ 				:target="target"
+diff --git a/apps/app-frontend/src/features/browse/pages/DiscoverPage.vue b/apps/app-frontend/src/features/browse/pages/DiscoverPage.vue
+new file mode 100644
+index 0000000000000000000000000000000000000000..8fd23fcbb4eb01222f614425fedbbdc78f891162
+--- /dev/null
++++ b/apps/app-frontend/src/features/browse/pages/DiscoverPage.vue
+@@ -0,0 +1,75 @@
++<script setup lang="ts">
++import { defineMessages, type ToolbarTab, ToolbarTabs, useVIntl } from '@modrinth/ui'
++import { computed } from 'vue'
++import { useRoute } from 'vue-router'
++
++import { accent } from '@/composables/use-launch-appearance'
++
++const messages = defineMessages({
++	provider: { id: 'app.browse.provider', defaultMessage: 'Content provider' },
++})
++const { formatMessage } = useVIntl()
++const route = useRoute()
++const isCurseForge = computed(() => route.name === 'CurseForge')
++const showProviders = computed(() => isCurseForge.value || (!route.query.sid && !route.query.from))
++const tabs = computed<ToolbarTab[]>(() => {
++	const category = isCurseForge.value ? route.params.kind : route.params.projectType
++	const kind = typeof category === 'string' && ['modpack', 'mod', 'resourcepack', 'shader'].includes(category)
++		? category
++		: 'modpack'
++	const query = route.query.i && kind !== 'modpack' ? { i: route.query.i } : {}
++	return [
++		{
++			label: 'Modrinth',
++			value: 'Modrinth',
++			to: isCurseForge.value
++				? { name: 'Discover content', params: { projectType: kind }, query }
++				: route.fullPath,
++		},
++		{
++			label: 'CurseForge',
++			value: 'CurseForge',
++			to: isCurseForge.value ? route.fullPath : { name: 'CurseForge', params: { kind }, query },
++		},
++	]
++})
++</script>
++
++<template>
++	<div class="flex flex-col gap-4 p-6">
++		<ToolbarTabs
++			v-if="showProviders"
++			:model-value="isCurseForge ? 'CurseForge' : 'Modrinth'"
++			:tabs="tabs"
++			:label="formatMessage(messages.provider)"
++			class="self-start"
++			:class="{ 'provider-accent': isCurseForge || accent }"
++		/>
++		<RouterView v-slot="{ Component, route: page }">
++			<Suspense>
++				<component
++					:is="Component"
++					:key="page.name"
++					:class="{ 'mx-auto w-full max-w-5xl': isCurseForge }"
++				/>
++			</Suspense>
++		</RouterView>
++	</div>
++</template>
++
++<style scoped>
++.provider-accent :deep([aria-selected='true']) {
++	color: var(--color-brand);
++}
++
++.provider-accent :deep(.tab-frame-active) {
++	background-color: color-mix(in srgb, var(--color-brand) 20%, var(--surface-3));
++}
++
++@media (prefers-reduced-motion: reduce) {
++	:deep(.tab-frame-slider-transition),
++	:deep(.tab-frame-tab) {
++		transition: none;
++	}
++}
++</style>
+diff --git a/apps/app-frontend/src/features/curseforge/CurseForgePage.vue b/apps/app-frontend/src/features/curseforge/CurseForgePage.vue
+index b0768f7997f7074c4ba44a1e529489cc3efcefd2..77fd188624293db7ef2a2724ff8bf2aed3b4fdb3 100644
+--- a/apps/app-frontend/src/features/curseforge/CurseForgePage.vue
++++ b/apps/app-frontend/src/features/curseforge/CurseForgePage.vue
+@@ -37,9 +37,15 @@ const route = useRoute()
+ const router = useRouter()
+ const client = useQueryClient()
+ const types = { modpack: messages.packs, mod: messages.mods, resourcepack: messages.resources, shader: messages.shaders }
+-const kind = ref<Kind>(typeof route.params.kind === 'string' && Object.hasOwn(types, route.params.kind)
+-	? route.params.kind as Kind : 'modpack')
+-const targetId = ref(typeof route.query.i === 'string' ? route.query.i : '')
++const kind = computed<Kind>({
++	get: () => typeof route.params.kind === 'string' && Object.hasOwn(types, route.params.kind)
++		? route.params.kind as Kind : 'modpack',
++	set: (kind) => void router.replace({ name: 'CurseForge', params: { kind }, query: route.query }),
++})
++const targetId = computed({
++	get: () => typeof route.query.i === 'string' ? route.query.i : '',
++	set: (i) => void router.replace({ query: { ...route.query, i: i || undefined } }),
++})
+ const input = ref('')
+ const query = ref('')
+ const version = ref('')
+@@ -91,18 +97,10 @@ function backToResults() {
+ }
+ 
+ const failed = computed(() => access.error.value ?? projects.error.value ?? versions.error.value ?? installation.error.value)
+-const modrinthRoute = computed(() => ({
+-	path: '/browse/' + kind.value,
+-	query: target.value ? { i: target.value.id } : {},
+-}))
+ </script>
+ 
+ <template>
+-	<div class="mx-auto flex max-w-5xl flex-col gap-5 p-6">
+-		<header class="flex items-center gap-3">
+-			<RouterLink :to="modrinthRoute" class="rounded-lg px-4 py-2 text-secondary">Modrinth</RouterLink>
+-			<h1 class="m-0 rounded-lg bg-brand px-4 py-2 text-base font-semibold text-brand-inverted">CurseForge</h1>
+-		</header>
++	<div class="flex flex-col gap-5">
+ 		<p v-if="access.isPending.value">{{ formatMessage(messages.loading) }}</p>
+ 		<p v-else-if="access.data.value === false">{{ formatMessage(messages.unavailable) }}</p>
+ 		<template v-else-if="access.data.value">
+diff --git a/apps/app-frontend/src/locales/en-US/index.json b/apps/app-frontend/src/locales/en-US/index.json
+index 67a3ed6f8a236690dba3b049e5508960688a8791..4d72330f2e643790b72740ed60a093434408203a 100644
+--- a/apps/app-frontend/src/locales/en-US/index.json
++++ b/apps/app-frontend/src/locales/en-US/index.json
+@@ -293,6 +293,9 @@
+   "app.browse.project-type.shaders": {
+     "message": "Shaders"
+   },
++  "app.browse.provider": {
++    "message": "Content provider"
++  },
+   "app.browse.server-instance-content-warning": {
+     "message": "Adding content may prevent you from joining this server. Any content you add will be removed when the managed server content is updated."
+   },
+diff --git a/apps/app-frontend/src/routes.js b/apps/app-frontend/src/routes.js
+index 9d6b3eb9155e899f30b5fdb6f8b96f206043c5a7..08468b883a32ecc480801d9361c84e4658824966 100644
+--- a/apps/app-frontend/src/routes.js
++++ b/apps/app-frontend/src/routes.js
+@@ -56,17 +56,21 @@ export default new createRouter({
+ 			],
+ 		},
+ 		{
+-			path: '/browse/curseforge/:kind?',
+-			name: 'CurseForge',
+-			component: () => import('@/features/curseforge/CurseForgePage.vue'),
+-		},
+-		{
+-			path: '/browse/:projectType',
+-			name: 'Discover content',
+-			component: () => import('@/features/browse/pages/BrowsePage.vue'),
+-			meta: {
+-				saveScroll: true,
+-			},
++			path: '/browse',
++			component: () => import('@/features/browse/pages/DiscoverPage.vue'),
++			children: [
++				{
++					path: 'curseforge/:kind?',
++					name: 'CurseForge',
++					component: () => import('@/features/curseforge/CurseForgePage.vue'),
++				},
++				{
++					path: ':projectType',
++					name: 'Discover content',
++					component: () => import('@/features/browse/pages/BrowsePage.vue'),
++					meta: { saveScroll: true },
++				},
++			],
+ 		},
+ 		{
+ 			path: '/skins',

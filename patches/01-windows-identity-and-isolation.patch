@@ -1,0 +1,678 @@
+diff --git a/apps/app-frontend/public/hm-launch.png b/apps/app-frontend/public/hm-launch.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..81a3f1bd48f73e8309f004321774dafc5b6a8c75
+GIT binary patch
+literal 2183
+zcmeHJeM}Q)7=Nz4wnuH@P*Ef(2W*%~7K-kJ6omt;*kl7{*f7~xJA^T2qUexTrOg#k
+z(J8vQOr2lMO(5ISvblvsv^|Cs!`zq>qjiH;Vd4k0;0G0s+8uY-%&$N8=l)poCT*YJ
+z@A*CN{od!^r`vL~vy}2EIRGfN%QVXY5cVqqn3Vl^dtK9e09dwGlaXgUICSwfYrh6x
+z@~-#jz+ly1&8t4E+V^7NZY(44X+iP8&f2773%;4h^mi}vru@{kS7-Li^NM}uYh9jn
+zym`;cD^Al@a(-6Fab~$?d-TOF&lFT$mY3R^q_}bRV{?TLS6Sjm2JO@JQ?ojqrf|Aw
+zM@(ehh`2r3tWP-;rs#NJxf+?SitdwbSvf(Mp%A%407alU!-5#7B3UpVX#Hd+Ky^6i
+zRcvM!P;HYS0@7fn0J51&|0OsnJ6ZGb%+oUWu5?Fl=W55-c8CAr{TUUmK*8$PL-wtJ
+zro4GCg4+0wD-%S~iQ{r|k!?*ZAaxNYN&VqVEjR@o+wBI4-nT-n_G1WE_U(;CSbxx5
+zBV?+x(}S6_8)NuPuY$I=mEYYU5$I!SHiDNVTmum(L4SAD2K~&*Do*26D&*{H*z?P*
+zAaLSfhOigw)4{ZGs&PyA&wX+c?p|>|AMPx)2DQ7M4jz%yJ$*Ob!=VCuU370yyRJPI
+zBdL{3bjaDYMj5wLrU*Pyx%YhmRG^PK0&{r>M9l$zx<z<qzc&!VZPwe3Jh)do&%w+M
+z=X??oAWgoU4=7DYncid^G0x$HTjSwK)P?T8nG{mJ?|LGL^mw&NLV}{O*;^piV)P+%
+zDYqF{0b(?~YI|shn%rW%yOQVF0HZP#qo+P3QpLkHx~bgm3?*O<y>-qjC$TrA$-fFk
+z<rGAo*1K9|-^WAF_%YrZgUmhH^xMP3&k{8i5;;=+R-K3weI*ubp|?A|*t0|%rFS$?
+zF+Q}EJDmp9UD9`A+=O6XbP^3?d|@4eLv`dJ(@$1Z=0j%F{Mu5x7BLPuj8(2|;e5Gg
+zi2y`Z+h)%R>#u|7#)kM7YLK`cjuFoS2~jhT_v!aSyc-7ur`qzAbYj=Zap&}Owgh6l
+zyT2rD@AbLBI{xTtJi^>6S?)(kK;72|5||K*wJx~m(YEq0H$tzeLc)nm3UiBNkkGry
+z{Cp6&ylCHQj8s1Qvpj@$8k%kdYjUZR;%uouH|32^qp0)cnef3_2uZ)Mj)fm5(E78i
+zF%1e0^e*NsOHdZ&uV8!Q%y@!Q1J-!%o!BFdgG+q-XvN{wZN3kFuq>Pv!CEw8FJ*(P
+zf<cUaiF0wy6%utv@kh3nFvyBqT(f!3X$wYg;5pY=&cYx^RK~aB0rl?G!cY2rr99^r
+z%ZcVW>j_a=DA%qB)HssDUkyWPyFKP9T=WkU(c_=Naa$Pj1oHx~;Iowb-r{R}#5X;{
+zjnN~!&?DR<tzloa3b#u|%rb*xGxrw#FZ>_0B0mAZv-qD;^XzFN3@HITH{x^pr^3rS
+zbwKTZ912dM07{}%Ti;C3&k#o0L=wb-VvYk~0nSc8my*Jux+4kbVW<U_ae}3VJrQF0
+zF)Y7bOo(Xr$VZ^6oZvzjw09(l=;0?q0q=1pj?zYNEAbtJX(<=jIWAJK<L5a2x_{74
+z*2nQfzNoIW#J5?T>OAFmaGVK4D>qd4Fk{ZKDY1DypBuVbZ0sKl&@Rc=STprie*-BT
+BUaJ5A
+
+literal 0
+HcmV?d00001
+
+diff --git a/apps/app/icons/hm-launch.ico b/apps/app/icons/hm-launch.ico
+new file mode 100644
+index 0000000000000000000000000000000000000000..f3b167da80fde8d0e27b02936f6222cf938923e2
+GIT binary patch
+literal 2205
+zcmeHJeM}Q)7=Nz4wnuH@P(dUp2W*%~7K-kJ6omspY_fqfY?y4U9l{thQFKVF(&h@N
+z=oH;trq0i~31nMZHn)(7w#RT{m>W}Kv~JKUO#FZr{Gh^7yX)OG^XrfOxj)vvO|Q@M
+zdw$PzzxTQKDFDL011|&!*n$B>ve#Re=H)8o(Q@`usacY}EZ_}%Fe&@>_S)w60I)nw
+zc4mR$!0^S_ECbni&bywYgF`icwXFQCX77u|yRc0Er$wcMJL;2<&HrXDGtjfplloKl
+z9<9kIFDUhzu64UJ@Rr>xt~iWW$$7b*$C+j3Z7~<S-BVC?ML}9yvf{?sk4;rtTxCue
+z9kNZ=P0j6c7{lq3?Xgh}qvDPflP>j4n4<H6`D#>#DyCnydBr4MfkM=F!6^d88P<t`
+zDvEU`0Idr|0@Q|sPQ^y%0@WUHA|MS$3Qjh1@xOEiXahMPk321N?aZ+Eb*-|0ZL|9x
+z-jA$u`ioYz9kgu$H1*AU5!8lvoLL}>Nt%$83$3f;0BMLYN{$@5)QVHkxy`1R=)B9-
+zY9EGR72n=Sf^`Q>bwZ>%FC!Q^t0|U`^eAXcd*$8r5&=G*ZY6k1!Z{d$67+XRtuVlx
+ztl>CLr9uAA#@)Zn3_4C6$P{X^JZ(%5r<ykR{M;`W;jZQ93*pWJOOU(!Y2#rz-P?cD
+zH4-YI*T(b(xf?ptFp^r4qeafHG03<|nG$eEFTL;eqXK-)?w`XeAZqdZGR(p~`#k;-
+zu2@eG^59<mTst!-oYP4}fHdWDA)quNW%^QZ#4wv9ZcBi}(HDC9XHZD(-s?#q(&4p6
+z2?>hg7Eh5_gV6^~<y<k&BE+D7)%wr|bxTX}o@yRr1&qp6jGg+BNE46LX{U14>C3<p
+zdh47=PGWCJQ+^ea$|;CCt#h`?zE6PsiDSGpdYNme`L~CMo<(XbCi11aEm{#r`br#F
+zLvMF^uxF7rN$+Gs)x_{(Zg(0{S6Tmw2_u4i(M2?l^NF<x4z*E3%m7(cT?kpt^XkiO
+z8pJSYH`F-ug#G32B?1steY-6`Y@h+28z1Ids8Qmw+eh8=B}Cm^UZ>xS@g5uyoN6yn
+z(n;MXCmho=*c6E2?!L10J=f;|tN5d<=`eGvY?%)w0d-v;Ok_eRR=VJ#$J#5u+yH&X
+zDhWptAm$c_Afa!g>G`1J^1{8VFjD#G&&m+mp>Mts%*llY$k|kXZY&s^Mp5T0v*3gA
+z5R!gh9S1*7qDRiM!Za$fp>Gi<S)#I}a5>u>XC@Mr*<eZFo{8Pkc(}y3k479$-RAq?
+z2lIlN5v)X`wsO|EGHAr;mpBzyUm;OfG{0qQ2)(Sd)j5mDoHk?hdLDC)#ViP7L=}81
+z?pN<hEB<7_Th3!{v6vVhvyKo|gmUe=UyUQF{LwI+zRPWz!dd??61~1i4%^C*Czuy_
+z2Cuo&`xc+uExzd%PK;jJg<jztX$$+RO*mbuVwdRco4BXwf8zh36orWZ?nVEMnrBZF
+zVMqzibE95|Zz{aJLkrZt$6diG<VQ)AYVV%`x=3M^O(sJ;C}!IM=Hu-2b1EqeYCDsG
+z9)WsL875g+*b^oeAIsu9#Ds`;jeZ2G>PgOoK}Tn@h#q;u<o6tB;weqc)-vxgn3j5h
+zo#P_)T7Hhxult5<<dJxO$d@#fmw7jd(;TPl4~{coX!ZKqUS`}eJ|(W8_j7%BtCjtO
+N0h*k=Y)h7|=5N_PUvmHe
+
+literal 0
+HcmV?d00001
+
+diff --git a/apps/app/nsis/hooks.nsi b/apps/app/nsis/hooks.nsi
+deleted file mode 100644
+index 4331240d51aad8670463aa51aa375bf28722ef63..0000000000000000000000000000000000000000
+--- a/apps/app/nsis/hooks.nsi
++++ /dev/null
+@@ -1,67 +0,0 @@
+-; https://nsis.sourceforge.io/ShellExecWait
+-!macro ShellExecWait verb app param workdir show exitoutvar ;only app and show must be != "", every thing else is optional
+-    #define SEE_MASK_NOCLOSEPROCESS 0x40
+-    System::Store S
+-    !if "${NSIS_PTR_SIZE}" > 4
+-    !define /ReDef /math SYSSIZEOF_SHELLEXECUTEINFO 14 * ${NSIS_PTR_SIZE}
+-    !else ifndef SYSSIZEOF_SHELLEXECUTEINFO
+-    !define SYSSIZEOF_SHELLEXECUTEINFO 60
+-    !endif
+-    System::Call '*(&i${SYSSIZEOF_SHELLEXECUTEINFO})i.r0'
+-    System::Call '*$0(i ${SYSSIZEOF_SHELLEXECUTEINFO},i 0x40,p $hwndparent,t "${verb}",t $\'${app}$\',t $\'${param}$\',t "${workdir}",i ${show})p.r0'
+-    System::Call 'shell32::ShellExecuteEx(t)(pr0)i.r1 ?e' ; (t) to trigger A/W selection
+-    ${If} $1 <> 0
+-        System::Call '*$0(is,i,p,p,p,p,p,p,p,p,p,p,p,p,p.r1)' ;stack value not really used, just a fancy pop ;)
+-        System::Call 'kernel32::WaitForSingleObject(pr1,i-1)'
+-        System::Call 'kernel32::GetExitCodeProcess(pr1,*i.s)'
+-        System::Call 'kernel32::CloseHandle(pr1)'
+-    ${EndIf}
+-    System::Free $0
+-    !if "${exitoutvar}" == ""
+-        pop $0
+-    !endif
+-    System::Store L
+-    !if "${exitoutvar}" != ""
+-        pop ${exitoutvar}
+-    !endif
+-!macroend
+-
+-; --------------------------------------------------------------------------------
+-
+-Var /GLOBAL OldInstallDir
+-
+-!macro NSIS_HOOK_PREINSTALL
+-    SetShellVarContext all
+-    ${If} ${FileExists} "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+-        UserInfo::GetAccountType
+-        Pop $0
+-        ${If} $0 != "Admin"
+-            MessageBox MB_ICONINFORMATION|MB_OK "An old installation of the Modrinth App was detected that requires administrator permission to update from. You will be prompted with an admin prompt shortly."
+-        ${EndIf}
+-
+-        ReadRegStr $4 SHCTX "${MANUPRODUCTKEY}" ""
+-        ReadRegStr $R1 SHCTX "${UNINSTKEY}" "UninstallString"
+-
+-        ReadRegStr $OldInstallDir SHCTX "${UNINSTKEY}" "InstallLocation"
+-        StrCpy $OldInstallDir $OldInstallDir "" 1
+-        StrCpy $OldInstallDir $OldInstallDir -1 ""
+-
+-        DetailPrint "Executing $R1"
+-        !insertmacro ShellExecWait "runas" '$R1' '/P _?=$4' "" ${SW_SHOW} $3
+-        ${If} $3 <> 0
+-            SetErrorLevel $3
+-            MessageBox MB_ICONEXCLAMATION|MB_OK "Failed to uninstall old global installation"
+-            Abort
+-        ${EndIf}
+-    ${EndIf}
+-    SetShellVarContext current
+-!macroend
+-
+-!macro NSIS_HOOK_POSTINSTALL
+-    !insertmacro IsShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$OldInstallDir\${MAINBINARYNAME}.exe"
+-    Pop $0
+-    ${If} $0 = 1
+-        !insertmacro SetShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+-        Return
+-    ${EndIf}
+-!macroend
+diff --git a/apps/app/src/api/oauth_utils/auth_code_reply.rs b/apps/app/src/api/oauth_utils/auth_code_reply.rs
+index c7aca93608ccd7c64a4d1a90ba6975f63696c164..ad24e370afa0e451c98ebd81f36d980f163ba8c4 100644
+--- a/apps/app/src/api/oauth_utils/auth_code_reply.rs
++++ b/apps/app/src/api/oauth_utils/auth_code_reply.rs
+@@ -18,13 +18,11 @@ use hyper_util::rt::{TokioIo, TokioTimer};
+ use theseus::prelude::tcp_listen_any_loopback;
+ use tokio::sync::oneshot;
+ use tokio::task::JoinHandle;
+-use url::Url;
+ 
+ const MAX_AUTH_PARAM_LEN: usize = 4096;
+ 
+ struct PendingAuth {
+     nonce: String,
+-    deeplink_tx: Option<oneshot::Sender<String>>,
+     cancel_tx: Option<oneshot::Sender<()>>,
+ }
+ 
+@@ -34,18 +32,15 @@ pub struct AuthReplySession {
+     nonce: String,
+     socket_rx: Option<oneshot::Receiver<Result<SocketAddr, theseus::Error>>>,
+     listener: JoinHandle<Result<Option<String>, theseus::Error>>,
+-    deeplink_rx: oneshot::Receiver<String>,
+ }
+ 
+ impl AuthReplySession {
+     pub fn start(nonce: String) -> Self {
+         let (socket_tx, socket_rx) = oneshot::channel();
+-        let (deeplink_tx, deeplink_rx) = oneshot::channel();
+         let (cancel_tx, cancel_rx) = oneshot::channel();
+ 
+         let previous = PENDING_AUTH.lock().unwrap().replace(PendingAuth {
+             nonce: nonce.clone(),
+-            deeplink_tx: Some(deeplink_tx),
+             cancel_tx: Some(cancel_tx),
+         });
+         if let Some(previous) = previous {
+@@ -59,33 +54,20 @@ impl AuthReplySession {
+             nonce,
+             socket_rx: Some(socket_rx),
+             listener,
+-            deeplink_rx,
+         }
+     }
+ 
+     pub async fn socket_addr(&mut self) -> Result<SocketAddr, theseus::Error> {
+-        let mut socket_rx =
++        let socket_rx =
+             self.socket_rx.take().ok_or_else(auth_listener_stopped)?;
+ 
+-        tokio::select! {
+-            socket = &mut socket_rx => {
+-                socket.map_err(|_| auth_listener_stopped())?
+-            }
+-            _ = &mut self.deeplink_rx => Err(auth_listener_stopped()),
+-        }
++        socket_rx.await.map_err(|_| auth_listener_stopped())?
+     }
+ 
+     pub async fn wait(&mut self) -> Result<Option<String>, theseus::Error> {
+-        let result = tokio::select! {
+-            localhost_result = &mut self.listener => {
+-                localhost_result.context("auth code listener stopped")?
+-            }
+-            deeplink_result = &mut self.deeplink_rx => {
+-                self.listener.abort();
+-                Ok(deeplink_result.ok())
+-            }
+-        };
+-
++        let result = (&mut self.listener)
++            .await
++            .context("auth code listener stopped")?;
+         clear_pending_auth(&self.nonce);
+         result
+     }
+@@ -113,33 +95,6 @@ pub fn cancel_pending_auth() {
+     }
+ }
+ 
+-/// delivers a `modrinth://auth` callback to the in-flight protocol 2 sign-in.
+-/// returns false when no sign-in is waiting on this nonce
+-pub fn submit_deeplink(code: String, nonce: &str) -> bool {
+-    if code.len() > MAX_AUTH_PARAM_LEN || nonce.len() > MAX_AUTH_PARAM_LEN {
+-        return false;
+-    }
+-
+-    let deeplink_tx = {
+-        let mut pending = PENDING_AUTH.lock().unwrap();
+-        pending
+-            .as_mut()
+-            .filter(|pending| pending.nonce == nonce)
+-            .and_then(|pending| pending.deeplink_tx.take())
+-    };
+-
+-    deeplink_tx.is_some_and(|tx| tx.send(code).is_ok())
+-}
+-
+-pub fn parse_auth_deeplink(command: &str) -> Option<(String, String)> {
+-    let url = Url::parse(command.trim()).ok()?;
+-    if url.scheme() != "modrinth" || url.host_str() != Some("auth") {
+-        return None;
+-    }
+-
+-    parse_callback_query(url.query().unwrap_or(""))
+-}
+-
+ fn parse_callback_query(query: &str) -> Option<(String, String)> {
+     let mut code = None;
+     let mut nonce = None;
+@@ -181,21 +136,6 @@ fn auth_listener_stopped() -> theseus::Error {
+     anyhow!("auth code listener stopped")
+ }
+ 
+-pub fn normalize_deep_link_command(command: &str) -> String {
+-    let trimmed = command.trim();
+-    if let Ok(urls) = serde_json::from_str::<Vec<String>>(trimmed)
+-        && let Some(url) = urls.into_iter().next()
+-    {
+-        return url;
+-    }
+-
+-    if let Ok(url) = serde_json::from_str::<String>(trimmed) {
+-        return url;
+-    }
+-
+-    trimmed.to_string()
+-}
+-
+ async fn listen(
+     listen_socket_tx: oneshot::Sender<Result<SocketAddr, theseus::Error>>,
+     expected_nonce: String,
+diff --git a/apps/app/src/api/shortcuts/mod.rs b/apps/app/src/api/shortcuts/mod.rs
+index 1a5b0edebc2f7ea48f48c1bf5bd8e6f0b8c6e6eb..74587b2d01e623f8c28e82232602aa18a94418d0 100644
+--- a/apps/app/src/api/shortcuts/mod.rs
++++ b/apps/app/src/api/shortcuts/mod.rs
+@@ -61,7 +61,7 @@ fn instance_launch_url(
+     server: Option<String>,
+     singleplayer_world: Option<String>,
+ ) -> Url {
+-    let mut launch_url = Url::parse("modrinth://launch/instance")
++    let mut launch_url = Url::parse("hm-launch://launch/instance")
+         .expect("static launch URL should parse");
+ 
+     launch_url
+diff --git a/apps/app/src/api/utils.rs b/apps/app/src/api/utils.rs
+index a21a55a2f9ddf09d7295a1071f34fa90110b4815..0e3fbb27c12a4dd1b004436a157d6b62cf996b67 100644
+--- a/apps/app/src/api/utils.rs
++++ b/apps/app/src/api/utils.rs
+@@ -2,14 +2,11 @@ use serde::{Deserialize, Serialize};
+ use tauri::{Manager, Runtime};
+ use tauri_plugin_opener::OpenerExt;
+ use theseus::{
+-    emit_warning, handler,
++    handler,
+     prelude::{CommandPayload, DirectoryInfo, app_db_backup_dir},
+ };
+ 
+ use crate::api::Result;
+-use crate::api::oauth_utils::auth_code_reply::{
+-    normalize_deep_link_command, parse_auth_deeplink, submit_deeplink,
+-};
+ use dashmap::DashMap;
+ use std::path::{Path, PathBuf};
+ use theseus::prelude::canonicalize;
+@@ -259,43 +256,14 @@ pub async fn get_opening_command() -> Result<Option<CommandPayload>> {
+     Ok(None)
+ }
+ 
+-// helper function called when redirected by a weblink (ie: modrith://do-something) or when redirected by a .mrpack file (in which case its a filepath)
+-// We hijack the deep link library (which also contains functionality for instance-checking)
+ pub async fn handle_command(command: String) -> Result<()> {
+-    let command = normalize_deep_link_command(&command);
+-    if accept_auth_deeplink(&command).await {
+-        return Ok(());
+-    }
+-
+-    tracing::info!("handle command: {command}");
+     Ok(theseus::handler::parse_and_emit_command(&command).await?)
+ }
+ 
+ async fn opening_command(command: &str) -> Result<Option<CommandPayload>> {
+-    let command = normalize_deep_link_command(command);
+-    if accept_auth_deeplink(&command).await {
+-        return Ok(None);
+-    }
+-
+-    tracing::info!("opening command {command}");
+     Ok(Some(handler::parse_command(&command).await?))
+ }
+ 
+-async fn accept_auth_deeplink(command: &str) -> bool {
+-    let Some((code, nonce)) = parse_auth_deeplink(command) else {
+-        return false;
+-    };
+-
+-    tracing::info!("Handling Modrinth auth deep link");
+-    if !submit_deeplink(code, &nonce) {
+-        const MESSAGE: &str = "Couldn't finish signing in. Please try again.";
+-        if let Err(error) = emit_warning(MESSAGE).await {
+-            tracing::error!("{MESSAGE} ({error})");
+-        }
+-    }
+-    true
+-}
+-
+ // Remove when (and if) https://github.com/tauri-apps/tauri/issues/12022 is implemented
+ pub(crate) fn tauri_convert_file_src(path: &Path) -> Result<Url> {
+     #[cfg(any(windows, target_os = "android"))]
+diff --git a/apps/app/src/main.rs b/apps/app/src/main.rs
+index 2fe2cc20c79191fbaa2e3b8372385fe64d3d7767..267b973afa0fd3d3298f71033c7c5f2383190733 100644
+--- a/apps/app/src/main.rs
++++ b/apps/app/src/main.rs
+@@ -8,7 +8,9 @@ use anyhow::Context;
+ use native_dialog::{DialogBuilder, MessageLevel};
+ use std::env;
+ use std::sync::atomic::{AtomicBool, Ordering};
+-use tauri::{Listener, Manager};
++#[cfg(target_os = "macos")]
++use tauri::Listener;
++use tauri::Manager;
+ use tauri_plugin_fs::FsExt;
+ use theseus::prelude::*;
+ 
+@@ -166,7 +168,7 @@ fn main() {
+ 
+     let _log_guard = theseus::start_logger(&tauri_context.config().identifier);
+ 
+-    tracing::info!("Initialized tracing subscriber. Loading Modrinth App!");
++    tracing::info!("Initialized tracing subscriber. Loading HM Launch!");
+ 
+     let mut builder = tauri::Builder::default();
+ 
+@@ -209,7 +211,6 @@ fn main() {
+         .plugin(tauri_plugin_http::init())
+         .plugin(tauri_plugin_os::init())
+         .plugin(tauri_plugin_dialog::init())
+-        .plugin(tauri_plugin_deep_link::init())
+         .plugin(tauri_plugin_fs::init())
+         .plugin(tauri_plugin_opener::init());
+ 
+@@ -304,15 +305,6 @@ fn main() {
+                 });
+             };
+ 
+-            #[cfg(not(target_os = "macos"))]
+-            app.listen("deep-link://new-url", |url| {
+-                let payload = url.payload().to_owned();
+-                tracing::info!("Handling deep link");
+-                tauri::async_runtime::spawn(api::utils::handle_command(
+-                    payload,
+-                ));
+-            });
+-
+             #[cfg(not(target_os = "linux"))]
+             if let Some(window) = app.get_window("main")
+                 && let Err(e) = window.set_shadow(true)
+@@ -343,7 +335,6 @@ fn main() {
+         .plugin(api::utils::init())
+         .plugin(api::cache::init())
+         .plugin(api::files::init())
+-        .plugin(api::ads::init())
+         .plugin(api::friends::init())
+         .plugin(api::worlds::init())
+         .manage(PendingUpdateData::default())
+@@ -380,18 +371,6 @@ fn main() {
+                     );
+                 }
+ 
+-                if matches!(&event, tauri::RunEvent::ExitRequested { .. })
+-                    && !tauri::async_runtime::block_on(
+-                        theseus::analytics::drain_events(
+-                            std::time::Duration::from_secs(2),
+-                        ),
+-                    )
+-                {
+-                    tracing::warn!(
+-                        "Failed to send queued analytics events before exit"
+-                    );
+-                }
+-
+                 #[cfg(feature = "updater")]
+                 if matches!(&event, tauri::RunEvent::Exit) {
+                     let update_data = app.state::<PendingUpdateData>().inner();
+@@ -499,7 +478,7 @@ fn main() {
+                     DialogBuilder::message()
+                         .set_level(MessageLevel::Error)
+                         .set_title("Initialization error")
+-                        .set_text("Your Microsoft Edge WebView2 installation is corrupt.\n\nMicrosoft Edge WebView2 is required to run Modrinth App.\n\nLearn how to repair it at https://support.modrinth.com/en/articles/8797765-corrupted-microsoft-edge-webview2-installation")
++                        .set_text("Your Microsoft Edge WebView2 installation is corrupt.\n\nMicrosoft Edge WebView2 is required to run HM Launch.\n\nLearn how to repair it at https://support.modrinth.com/en/articles/8797765-corrupted-microsoft-edge-webview2-installation")
+                         .alert()
+                         .show()
+                         .unwrap();
+diff --git a/apps/app/tauri-release.conf.json b/apps/app/tauri-release.conf.json
+deleted file mode 100644
+index 1f3972883ad51e13d8154b495befec7b7a21931f..0000000000000000000000000000000000000000
+--- a/apps/app/tauri-release.conf.json
++++ /dev/null
+@@ -1,40 +0,0 @@
+-{
+-	"bundle": {
+-		"createUpdaterArtifacts": "v1Compatible",
+-		"windows": {
+-			"signCommand": {
+-				"cmd": "jsign",
+-				"args": [
+-					"sign",
+-					"--verbose",
+-					"--storetype",
+-					"DIGICERTONE",
+-					"--keystore",
+-					"https://clientauth.one.digicert.com",
+-					"--storepass",
+-					"env:DIGICERT_ONE_SIGNER_CREDENTIALS",
+-					"--tsaurl",
+-					"https://timestamp.sectigo.com,http://timestamp.digicert.com",
+-					"%1"
+-				]
+-			}
+-		}
+-	},
+-	"build": {
+-		"features": ["updater"]
+-	},
+-	"app": {
+-		"security": {
+-			"capabilities": ["ads", "core", "plugins", "updater"]
+-		}
+-	},
+-	"plugins": {
+-		"updater": {
+-			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIwMzM5QkE0M0FCOERBMzkKUldRNTJyZzZwSnN6SUdPRGdZREtUUGxMblZqeG9OVHYxRUlRTzJBc2U3MUNJaDMvZDQ1UytZZmYK",
+-			"endpoints": ["https://launcher-files.modrinth.com/updates.json"],
+-			"windows": {
+-				"installMode": "quiet"
+-			}
+-		}
+-	}
+-}
+diff --git a/apps/app/tauri.conf.json b/apps/app/tauri.conf.json
+index 1f1b6709559f29a85bafd4b8ab6f71200edeff91..9ef17c6d58766e3435ff7c6976f1932bd740e07b 100644
+--- a/apps/app/tauri.conf.json
++++ b/apps/app/tauri.conf.json
+@@ -9,14 +9,14 @@
+ 	"bundle": {
+ 		"active": true,
+ 		"category": "Game",
+-		"copyright": "",
+-		"targets": "all",
++		"publisher": "HMLabs",
++		"copyright": "Modrinth contributors and HMLabs",
++		"targets": ["nsis"],
+ 		"externalBin": [],
+-		"icon": ["icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
++		"icon": ["icons/hm-launch.ico"],
+ 		"windows": {
+ 			"nsis": {
+-				"installMode": "currentUser",
+-				"installerHooks": "./nsis/hooks.nsi"
++				"installMode": "currentUser"
+ 			}
+ 		},
+ 		"longDescription": "",
+@@ -48,26 +48,12 @@
+ 			"deb": {
+ 				"depends": []
+ 			}
+-		},
+-		"fileAssociations": [
+-			{
+-				"ext": ["mrpack"],
+-				"mimeType": "application/x-modrinth-modpack+zip"
+-			}
+-		]
+-	},
+-	"productName": "Modrinth App",
+-	"version": "../app-frontend/package.json",
+-	"mainBinaryName": "Modrinth App",
+-	"identifier": "ModrinthApp",
+-	"plugins": {
+-		"deep-link": {
+-			"desktop": {
+-				"schemes": ["modrinth"]
+-			},
+-			"mobile": []
+ 		}
+ 	},
++	"productName": "HM Launch",
++	"version": "0.25.1",
++	"mainBinaryName": "HM Launch",
++	"identifier": "eu.hmlabs.hmlaunch",
+ 	"app": {
+ 		"withGlobalTauri": false,
+ 		"macOSPrivateApi": true,
+@@ -78,7 +64,7 @@
+ 				"fullscreen": false,
+ 				"height": 800,
+ 				"resizable": true,
+-				"title": "Modrinth App",
++				"title": "HM Launch",
+ 				"label": "main",
+ 				"width": 1280,
+ 				"minHeight": 700,
+@@ -100,15 +86,15 @@
+ 				],
+ 				"enable": true
+ 			},
+-			"capabilities": ["ads", "core", "plugins"],
++			"capabilities": ["core", "plugins"],
+ 			"csp": {
+ 				"default-src": "'self' customprotocol: asset:",
+-				"connect-src": "ipc: http://ipc.localhost https://modrinth.com https://*.modrinth.com https://*.nodes.modrinth.com https://*.sentry.io https://api.mclo.gs http://textures.minecraft.net https://textures.minecraft.net https://js.stripe.com https://*.stripe.com wss://*.stripe.com https://*.intercom.io wss://*.intercom.io https://*.intercomcdn.com https://www.intercom-reporting.com https://app.getsentry.com wss://*.nodes.modrinth.com https://*.taila228c5.ts.net https://*.taila228c5.ts.net wss://*.taila228c5.ts.net https://kyros-test3.tail029726.ts.net wss://kyros-test3.tail029726.ts.net https://fill.papermc.io https://api.purpurmc.org 'self' data: blob:",
++				"connect-src": "ipc: http://ipc.localhost https://modrinth.com https://*.modrinth.com https://*.nodes.modrinth.com https://api.mclo.gs http://textures.minecraft.net https://textures.minecraft.net https://js.stripe.com https://*.stripe.com wss://*.stripe.com https://*.intercom.io wss://*.intercom.io https://*.intercomcdn.com https://www.intercom-reporting.com wss://*.nodes.modrinth.com https://*.taila228c5.ts.net https://*.taila228c5.ts.net wss://*.taila228c5.ts.net https://kyros-test3.tail029726.ts.net wss://kyros-test3.tail029726.ts.net https://fill.papermc.io https://api.purpurmc.org 'self' data: blob:",
+ 				"font-src": ["https://cdn.modrinth.com/fonts/", "https://js.intercomcdn.com"],
+ 				"img-src": "https: 'unsafe-inline' 'self' asset: http://asset.localhost http://textures.minecraft.net blob: data:",
+ 				"style-src": "'unsafe-inline' 'self'",
+-				"script-src": "https://js.stripe.com https://widget.intercom.io https://js.intercomcdn.com https://tally.so/widgets/embed.js 'self'",
+-				"frame-src": "https://modrinth.com https://staging.modrinth.com http://localhost:3000 https://www.youtube.com https://www.youtube-nocookie.com https://discord.com https://tally.so/popup/ https://js.stripe.com https://hooks.stripe.com https://*.intercom.io https://intercom-sheets.com https://www.intercom-reporting.com https://app.intercom.com 'self'",
++				"script-src": "https://js.stripe.com https://widget.intercom.io https://js.intercomcdn.com 'self'",
++				"frame-src": "https://modrinth.com https://staging.modrinth.com http://localhost:3000 https://www.youtube.com https://www.youtube-nocookie.com https://discord.com https://js.stripe.com https://hooks.stripe.com https://*.intercom.io https://intercom-sheets.com https://www.intercom-reporting.com https://app.intercom.com 'self'",
+ 				"media-src": "'self' https://*.githubusercontent.com"
+ 			}
+ 		}
+diff --git a/packages/app-lib/src/api/handler.rs b/packages/app-lib/src/api/handler.rs
+index a8522f1d73540c5b73757fa114793a1279fee00e..9fae09cc39a0a5c37143c4f2171bbef411e0a5b0 100644
+--- a/packages/app-lib/src/api/handler.rs
++++ b/packages/app-lib/src/api/handler.rs
+@@ -15,7 +15,7 @@ use urlencoding::decode;
+ /// Handles external functions (such as through URL deep linkage)
+ /// Link is extracted value (link) in somewhat URL format, such as
+ /// subdomain1/subdomain2
+-/// (Does not include modrinth://)
++/// (Does not include hm-launch://)
+ pub async fn handle_url(sublink: &str) -> crate::Result<CommandPayload> {
+     Ok(match sublink.split_once('/') {
+         // /mod/{id}   -    Installs a mod of mod id
+@@ -129,9 +129,9 @@ pub async fn parse_command(
+ ) -> crate::Result<CommandPayload> {
+     tracing::debug!("Parsing external command");
+ 
+-    // modrinth://some-command
++    // hm-launch://some-command
+     // This occurs when following a web redirect link
+-    if let Some(sublink) = command_string.strip_prefix("modrinth://") {
++    if let Some(sublink) = command_string.strip_prefix("hm-launch://") {
+         Ok(handle_url(sublink).await?)
+     } else {
+         // We assume anything else is a filepath to an .mrpack file
+diff --git a/packages/app-lib/src/launcher/sandbox.rs b/packages/app-lib/src/launcher/sandbox.rs
+index f3e33df4cefb9bd3cdb6c334335d1157cd93f105..c2774f5a34f8c74ee4a05e39a0f3052dbadf1fbe 100644
+--- a/packages/app-lib/src/launcher/sandbox.rs
++++ b/packages/app-lib/src/launcher/sandbox.rs
+@@ -23,7 +23,7 @@ use uuid::Uuid;
+ 
+ const THESEUS_MINECRAFT_LAUNCHER_MAIN_CLASS: &str =
+     "com.modrinth.theseus.MinecraftLaunch";
+-const SANDBOX_API_PORT: u16 = 28881;
++const SANDBOX_API_PORT: u16 = 28882;
+ 
+ static LOGIN_HANDLER: LazyLock<Arc<SimpleLoginHandler>> =
+     LazyLock::new(Default::default);
+diff --git a/packages/app-lib/src/state/dirs.rs b/packages/app-lib/src/state/dirs.rs
+index ac69301a0127d54b4e95216d4df7f88875e88733..dc7d9291f34543fde9fa21c04c9aa9927c2c3540 100644
+--- a/packages/app-lib/src/state/dirs.rs
++++ b/packages/app-lib/src/state/dirs.rs
+@@ -34,7 +34,7 @@ impl DirectoryInfo {
+     // Get the settings directory
+     // init() is not needed for this function
+     pub fn initial_settings_dir_path(app_identifier: &str) -> Option<PathBuf> {
+-        Self::env_path("THESEUS_CONFIG_DIR")
++        Self::env_path("HM_LAUNCH_CONFIG_DIR")
+             .or_else(|| Some(dirs::data_dir()?.join(app_identifier)))
+     }
+ 
+diff --git a/packages/app-lib/src/state/mod.rs b/packages/app-lib/src/state/mod.rs
+index 5ca888d944916b1611454d9ae4fc9173b9e8892a..a0520c24155cd898daffec5a18048d54e7c8c451 100644
+--- a/packages/app-lib/src/state/mod.rs
++++ b/packages/app-lib/src/state/mod.rs
+@@ -71,16 +71,12 @@ pub(crate) use self::synced_options::SyncedOptions;
+ mod tunnel;
+ pub use self::tunnel::*;
+ 
+-pub(crate) mod app_analytics;
+-
+ pub mod db;
+ pub(crate) mod db_backup;
+ mod mr_auth;
+ 
+ pub use self::mr_auth::*;
+ 
+-mod legacy_converter;
+-
+ pub mod attached_world_data;
+ pub mod hidden_instances;
+ pub mod server_join_log;
+@@ -114,10 +110,6 @@ pub struct State {
+ 
+     pub presence: Presence,
+ 
+-    /// App analytics client, `None` on platforms analytics don't support or
+-    /// when it failed to start.
+-    pub analytics: Option<modrinth_app_analytics_sdk::AppAnalytics>,
+-
+     /// Process manager
+     pub process_manager: ProcessManager,
+ 
+@@ -324,10 +316,9 @@ impl State {
+             content_store::ContentStore::lock_process(&settings_dir).await?;
+         let pool = db::connect(&app_identifier).await?;
+ 
+-        legacy_converter::migrate_legacy_data(&pool).await?;
+-
+         tracing::info!("Fetching app settings");
+         let mut settings = Settings::get(&pool).await?;
++        settings.telemetry = false;
+ 
+         let fetch_semaphore =
+             FetchSemaphore(Semaphore::new(settings.max_concurrent_downloads));
+@@ -356,8 +347,6 @@ impl State {
+ 
+         let presence = Presence::init()?;
+ 
+-        let analytics = app_analytics::init(&pool, settings.telemetry).await;
+-
+         tracing::info!("Initializing file watcher");
+         let file_watcher = instances::watcher::init_watcher().await?;
+ 
+@@ -380,7 +369,6 @@ impl State {
+             instance_locks: InstanceLocks::default(),
+             synced_options: SyncedOptions::default(),
+             presence,
+-            analytics,
+             process_manager,
+             restart_after_pending_update: AtomicBool::new(false),
+             pool,

@@ -1,0 +1,589 @@
+diff --git a/apps/app-frontend/src/App.vue b/apps/app-frontend/src/App.vue
+index 160ff248b1a150068a5c29a32a54103e7b77afb6..9cd8fe1856c485b3d5683dc5af17e538b810225b 100644
+--- a/apps/app-frontend/src/App.vue
++++ b/apps/app-frontend/src/App.vue
+@@ -71,6 +71,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+ import { RouterView, useRoute, useRouter } from 'vue-router'
+ 
+ import { getReusableStoredAccount } from '@/app/runtime/reusable-stored-account'
++import { useLaunchAppearance } from '@/composables/use-launch-appearance'
+ import { useAppZoom } from '@/app/runtime/use-app-zoom'
+ import { useRouteLoading } from '@/app/runtime/use-route-loading'
+ import { useSharedInstanceLockSync } from '@/app/runtime/use-shared-instance-lock-sync'
+@@ -204,6 +205,7 @@ const appTheme = useTheme()
+ const quickInstances = useQuickInstanceLimit()
+ const router = useRouter()
+ const route = useRoute()
++useLaunchAppearance()
+ const { channel: appEventChannel, events: appEvents } = setupAppEventsProvider()
+ useInstanceMetadataRefresh(appEvents)
+ const breadcrumbManager = createBreadcrumbManager()
+@@ -354,6 +356,7 @@ const {
+ 	fetchExistingInstanceNames,
+ 	handleCreate,
+ 	handleBrowseModpacks,
++	handleBrowseCurseForge,
+ 	searchProjects,
+ 	getLoaderManifest,
+ 	setModpackAlreadyInstalledModal,
+@@ -1809,6 +1812,7 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
+ 			:randomize-instance-icon="randomizeCreationIcon"
+ 			:customize-instance-icon="customizeCreationIcon"
+ 			@create="handleCreate"
++			:browse-curse-forge="handleBrowseCurseForge"
+ 			@browse-modpacks="handleBrowseModpacks"
+ 		/>
+ 		<ServerOnboardingModal
+diff --git a/apps/app-frontend/src/features/browse/pages/BrowsePage.vue b/apps/app-frontend/src/features/browse/pages/BrowsePage.vue
+index 6701317b17d8f9f957f02f52ea5890b8ef2d02a1..0f822bd4867fbd17e16b853ca59de95938df579e 100644
+--- a/apps/app-frontend/src/features/browse/pages/BrowsePage.vue
++++ b/apps/app-frontend/src/features/browse/pages/BrowsePage.vue
+@@ -13,6 +13,7 @@ import {
+ 	useVIntl,
+ } from '@modrinth/ui'
+ import { ref } from 'vue'
++import { useRoute } from 'vue-router'
+ 
+ import { useAppSettings } from '@/composables/use-app-settings.ts'
+ import InstanceHeaderBadges from '@/features/instances/InstanceHeaderBadges.vue'
+@@ -32,6 +33,7 @@ const messages = defineMessages({
+ 
+ const { formatMessage } = useVIntl()
+ const appSettings = useAppSettings()
++const route = useRoute()
+ 
+ const setupModal = ref<ServerSetupModalHandle | null>(null)
+ const browseTags = useBrowseTags()
+@@ -47,6 +49,19 @@ const { contextMenuRef } = useAppBrowseManager({ tags: browseTags.tags, targets
+ 
+ <template>
+ 	<div class="flex flex-col gap-2 p-6">
++		<div v-if="!server.isServerContext.value && !route.query.from" class="flex items-center gap-3">
++			<span class="rounded-lg bg-brand px-4 py-2 font-semibold text-brand-inverted">Modrinth</span>
++			<RouterLink
++				:to="{
++					name: 'CurseForge',
++					params: { kind: route.params.projectType },
++					query: route.query.i ? { i: route.query.i } : {},
++				}"
++				class="rounded-lg px-4 py-2 text-secondary hover:text-brand"
++			>
++				CurseForge
++			</RouterLink>
++		</div>
+ 		<StickyBrowseHeader v-if="target" class="mb-2">
+ 			<BrowseInstallHeader
+ 				:target="target"
+diff --git a/apps/app-frontend/src/features/browse/use-browse-route-prefetch.ts b/apps/app-frontend/src/features/browse/use-browse-route-prefetch.ts
+index 4f181f3f6871da5c4d8e9b7174989a6eb3f47545..1af5c4299a1b8bd0c6be9d3327f7701be1aa100f 100644
+--- a/apps/app-frontend/src/features/browse/use-browse-route-prefetch.ts
++++ b/apps/app-frontend/src/features/browse/use-browse-route-prefetch.ts
+@@ -50,7 +50,7 @@ export function useBrowseRoutePrefetch(client: AbstractModrinthClient) {
+ 	}
+ 
+ 	async function prefetch(to: RouteLocationNormalized) {
+-		if (!to.path.startsWith('/browse/')) return
++		if (!to.path.startsWith('/browse/') || to.name === 'CurseForge') return
+ 		const serverId = readQueryString(to.query.sid)
+ 		await Promise.all([
+ 			quietly(ensure(browseTagsQueryOptions())),
+diff --git a/apps/app-frontend/src/features/curseforge/CurseForgePage.vue b/apps/app-frontend/src/features/curseforge/CurseForgePage.vue
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0768f7997f7074c4ba44a1e529489cc3efcefd2
+--- /dev/null
++++ b/apps/app-frontend/src/features/curseforge/CurseForgePage.vue
+@@ -0,0 +1,190 @@
++<script setup lang="ts">
++import { Button, defineMessages, useVIntl } from '@modrinth/ui'
++import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
++import { computed, ref, watch } from 'vue'
++import { useRoute, useRouter } from 'vue-router'
++
++import { instanceKeys, instanceListQueryOptions } from '@/features/instances/queries'
++import { available, files, install, type Kind, type Project, search } from '@/platform/app-lib/curseforge/commands'
++
++const messages = defineMessages({
++	unavailable: {
++		id: 'app.curseforge.unavailable',
++		defaultMessage: 'CurseForge requires an approved API key for this launcher. No key is configured.',
++	},
++	search: { id: 'app.curseforge.search', defaultMessage: 'Search CurseForge' },
++	version: { id: 'app.curseforge.version', defaultMessage: 'Minecraft version' },
++	loader: { id: 'app.curseforge.loader', defaultMessage: 'Mod loader' },
++	all: { id: 'app.curseforge.any', defaultMessage: 'Any' },
++	packs: { id: 'app.curseforge.packs', defaultMessage: 'Modpacks' },
++	mods: { id: 'app.curseforge.mods', defaultMessage: 'Mods' },
++	resources: { id: 'app.curseforge.resources', defaultMessage: 'Resource packs' },
++	shaders: { id: 'app.curseforge.shaders', defaultMessage: 'Shaders' },
++	target: { id: 'app.curseforge.target', defaultMessage: 'Local instance' },
++	select: { id: 'app.curseforge.select', defaultMessage: 'Select an unlocked local instance' },
++	install: { id: 'app.curseforge.install', defaultMessage: 'Install' },
++	create: { id: 'app.curseforge.create', defaultMessage: 'Create instance' },
++	back: { id: 'app.curseforge.back', defaultMessage: 'Back to results' },
++	previous: { id: 'app.curseforge.previous', defaultMessage: 'Previous' },
++	next: { id: 'app.curseforge.next', defaultMessage: 'Next' },
++	empty: { id: 'app.curseforge.empty', defaultMessage: 'No matching results' },
++	loading: { id: 'app.curseforge.loading', defaultMessage: 'Loading…' },
++	installing: { id: 'app.curseforge.installing', defaultMessage: 'Downloading and verifying files…' },
++	blocked: { id: 'app.curseforge.blocked', defaultMessage: 'Distribution is blocked for this project.' },
++})
++const { formatMessage } = useVIntl()
++const route = useRoute()
++const router = useRouter()
++const client = useQueryClient()
++const types = { modpack: messages.packs, mod: messages.mods, resourcepack: messages.resources, shader: messages.shaders }
++const kind = ref<Kind>(typeof route.params.kind === 'string' && Object.hasOwn(types, route.params.kind)
++	? route.params.kind as Kind : 'modpack')
++const targetId = ref(typeof route.query.i === 'string' ? route.query.i : '')
++const input = ref('')
++const query = ref('')
++const version = ref('')
++const loader = ref('')
++const index = ref(0)
++const selected = ref<Project | null>(null)
++const access = useQuery({ queryKey: ['curseforge', 'available'], queryFn: available, networkMode: 'always', retry: false })
++const instances = useQuery(instanceListQueryOptions())
++const targets = computed(() => (instances.data.value ?? []).filter((instance) =>
++	!instance.content_locked && !instance.launch_blocked && !instance.shared_instance && !instance.link
++	&& instance.install_stage === 'installed' && (kind.value !== 'mod' || instance.loader !== 'vanilla')))
++const target = computed(() => kind.value === 'modpack' ? undefined : targets.value.find((instance) => instance.id === targetId.value))
++const filters = computed(() => ({
++	kind: kind.value, query: query.value.trim(), gameVersion: target.value?.game_version ?? version.value.trim(),
++	loader: kind.value === 'mod' || kind.value === 'modpack' ? (target.value?.loader ?? loader.value) || null : null,
++	index: index.value,
++}))
++const options = { retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false }
++const projects = useQuery(computed(() => ({
++	...options, queryKey: ['curseforge', 'search', filters.value],
++	enabled: access.data.value === true && !selected.value,
++	queryFn: () => search(filters.value),
++})))
++const versions = useQuery(computed(() => ({
++	...options, queryKey: ['curseforge', 'files', selected.value?.id, filters.value],
++	enabled: access.data.value === true && !!selected.value && selected.value.allowModDistribution !== false && selected.value.isAvailable,
++	queryFn: () => files(selected.value!.id, kind.value, filters.value.gameVersion, filters.value.loader),
++})))
++const installation = useMutation({
++	mutationFn: (id: number) => install(selected.value!.id, id, kind.value, target.value?.id ?? null),
++	onSuccess: async (id) => {
++		await client.invalidateQueries({ queryKey: instanceKeys.all })
++		await router.push('/instance/' + encodeURIComponent(id))
++	},
++})
++watch([kind, targetId, loader, version, query], () => {
++	selected.value = null
++	index.value = 0
++	installation.reset()
++})
++function submitSearch() {
++	query.value = input.value
++	index.value = 0
++}
++
++function backToResults() {
++	selected.value = null
++	installation.reset()
++}
++
++const failed = computed(() => access.error.value ?? projects.error.value ?? versions.error.value ?? installation.error.value)
++const modrinthRoute = computed(() => ({
++	path: '/browse/' + kind.value,
++	query: target.value ? { i: target.value.id } : {},
++}))
++</script>
++
++<template>
++	<div class="mx-auto flex max-w-5xl flex-col gap-5 p-6">
++		<header class="flex items-center gap-3">
++			<RouterLink :to="modrinthRoute" class="rounded-lg px-4 py-2 text-secondary">Modrinth</RouterLink>
++			<h1 class="m-0 rounded-lg bg-brand px-4 py-2 text-base font-semibold text-brand-inverted">CurseForge</h1>
++		</header>
++		<p v-if="access.isPending.value">{{ formatMessage(messages.loading) }}</p>
++		<p v-else-if="access.data.value === false">{{ formatMessage(messages.unavailable) }}</p>
++		<template v-else-if="access.data.value">
++			<fieldset :disabled="installation.isPending.value" class="m-0 flex flex-wrap items-end gap-3 border-0 p-0">
++				<label class="flex flex-col gap-1">
++					<span>CurseForge</span>
++					<select v-model="kind">
++						<option v-for="(label, value) in types" :key="value" :value="value">{{ formatMessage(label) }}</option>
++					</select>
++				</label>
++				<label v-if="kind !== 'modpack'" class="flex flex-col gap-1">
++					{{ formatMessage(messages.target) }}
++					<select v-model="targetId">
++						<option value="">{{ formatMessage(messages.select) }}</option>
++						<option v-for="instance in targets" :key="instance.id" :value="instance.id">
++							{{ instance.name }} · {{ instance.game_version }} · {{ instance.loader }}
++						</option>
++					</select>
++				</label>
++				<label class="flex flex-col gap-1">
++					{{ formatMessage(messages.version) }}
++					<input v-if="target" :value="target.game_version" disabled />
++					<input v-else v-model.lazy="version" maxlength="64" placeholder="1.21.1" />
++				</label>
++				<label v-if="kind === 'mod' || kind === 'modpack'" class="flex flex-col gap-1">
++					{{ formatMessage(messages.loader) }}
++					<select v-if="target" disabled><option>{{ target.loader }}</option></select>
++					<select v-else v-model="loader">
++						<option value="">{{ formatMessage(messages.all) }}</option>
++						<option v-for="item in ['Forge', 'Fabric', 'Quilt', 'NeoForge']" :key="item" :value="item.toLowerCase()">{{ item }}</option>
++					</select>
++				</label>
++			</fieldset>
++			<template v-if="!selected">
++				<form class="flex gap-3" @submit.prevent="submitSearch">
++					<input v-model="input" type="search" class="grow" maxlength="128" :aria-label="formatMessage(messages.search)" :placeholder="formatMessage(messages.search)" />
++					<Button type="colored" color="brand" native-type="submit">{{ formatMessage(messages.search) }}</Button>
++				</form>
++				<p v-if="projects.isFetching.value">{{ formatMessage(messages.loading) }}</p>
++				<p v-else-if="projects.data.value?.length === 0">{{ formatMessage(messages.empty) }}</p>
++				<button v-for="project in projects.data.value" :key="project.id" class="rounded-xl border border-solid border-surface-5 bg-surface-3 p-4 text-left text-primary hover:border-brand focus-visible:outline-brand" @click="selected = project">
++					<strong class="text-brand">{{ project.name }}</strong>
++					<span class="mt-1 block">{{ project.summary }}</span>
++				</button>
++				<div class="flex justify-between">
++					<Button :disabled="index === 0" @click="index -= 25">{{ formatMessage(messages.previous) }}</Button>
++					<Button :disabled="projects.data.value?.length !== 25" @click="index += 25">{{ formatMessage(messages.next) }}</Button>
++				</div>
++			</template>
++			<template v-else>
++				<Button class="w-fit" :disabled="installation.isPending.value" @click="backToResults">{{ formatMessage(messages.back) }}</Button>
++				<h2 class="m-0 text-brand">{{ selected.name }}</h2>
++				<p class="m-0 text-primary">{{ selected.summary }}</p>
++				<p v-if="selected.allowModDistribution === false || !selected.isAvailable">{{ formatMessage(messages.blocked) }}</p>
++				<p v-else-if="versions.isFetching.value">{{ formatMessage(messages.loading) }}</p>
++				<p v-else-if="versions.data.value?.length === 0">{{ formatMessage(messages.empty) }}</p>
++				<div v-for="file in versions.data.value" :key="file.id" class="flex items-center justify-between gap-4 rounded-xl bg-surface-3 p-4">
++					<div class="min-w-0">
++						<strong class="break-words text-contrast">{{ file.displayName }}</strong>
++						<div class="text-secondary">{{ file.gameVersions.join(' · ') }}</div>
++					</div>
++					<Button type="colored" color="brand" :disabled="installation.isPending.value || !file.isAvailable || (kind !== 'modpack' && !target)" @click="installation.mutate(file.id)">
++						{{ formatMessage(kind === 'modpack' ? messages.create : messages.install) }}
++					</Button>
++				</div>
++				<p v-if="installation.isPending.value" role="status">{{ formatMessage(messages.installing) }}</p>
++			</template>
++		</template>
++		<p v-if="failed" role="alert" class="text-red">{{ String(failed) }}</p>
++	</div>
++</template>
++
++<style scoped>
++input, select {
++	background: var(--color-button-bg);
++	color: var(--color-contrast);
++	border: 1px solid var(--color-brand-stroke);
++	border-radius: 0.5rem;
++	padding: 0.55rem 0.75rem;
++}
++input:focus-visible, select:focus-visible {
++	outline: 2px solid var(--color-focus-ring);
++	outline-offset: 2px;
++}
++</style>
+diff --git a/apps/app-frontend/src/locales/en-US/index.json b/apps/app-frontend/src/locales/en-US/index.json
+index e62d2b9662f7a15b9d86615c3161e3515f8895c7..67a3ed6f8a236690dba3b049e5508960688a8791 100644
+--- a/apps/app-frontend/src/locales/en-US/index.json
++++ b/apps/app-frontend/src/locales/en-US/index.json
+@@ -176,6 +176,15 @@
+   "app.appearance-settings.unknown-pack-warning.title": {
+     "message": "Warn me before installing unknown modpacks"
+   },
++  "app.appearance.accent": {
++    "message": "Accent color"
++  },
++  "app.appearance.accent.description": {
++    "message": "HM Launch adjusts the shade for contrast. CurseForge uses its own orange."
++  },
++  "app.appearance.accent.reset": {
++    "message": "Restore default"
++  },
+   "app.auth-servers.unreachable.body": {
+     "message": "Minecraft authentication servers may be down right now. Check your internet connection and try again later."
+   },
+@@ -203,6 +212,9 @@
+   "app.behavior-settings.hidden-instances.title": {
+     "message": "Hidden instances"
+   },
++  "app.behavior-settings.news": {
++    "message": "Show news in the sidebar"
++  },
+   "app.behavior-settings.refocus-on-game-close.description": {
+     "message": "Bring HM Launch to the foreground when Minecraft exits."
+   },
+@@ -302,6 +314,66 @@
+   "app.content.sync-resource-packs-disabled": {
+     "message": "Turn on resource pack syncing in app settings first."
+   },
++  "app.curseforge.any": {
++    "message": "Any"
++  },
++  "app.curseforge.back": {
++    "message": "Back to results"
++  },
++  "app.curseforge.blocked": {
++    "message": "Distribution is blocked for this project."
++  },
++  "app.curseforge.create": {
++    "message": "Create instance"
++  },
++  "app.curseforge.empty": {
++    "message": "No matching results"
++  },
++  "app.curseforge.install": {
++    "message": "Install"
++  },
++  "app.curseforge.installing": {
++    "message": "Downloading and verifying files…"
++  },
++  "app.curseforge.loader": {
++    "message": "Mod loader"
++  },
++  "app.curseforge.loading": {
++    "message": "Loading…"
++  },
++  "app.curseforge.mods": {
++    "message": "Mods"
++  },
++  "app.curseforge.next": {
++    "message": "Next"
++  },
++  "app.curseforge.packs": {
++    "message": "Modpacks"
++  },
++  "app.curseforge.previous": {
++    "message": "Previous"
++  },
++  "app.curseforge.resources": {
++    "message": "Resource packs"
++  },
++  "app.curseforge.search": {
++    "message": "Search CurseForge"
++  },
++  "app.curseforge.select": {
++    "message": "Select an unlocked local instance"
++  },
++  "app.curseforge.shaders": {
++    "message": "Shaders"
++  },
++  "app.curseforge.target": {
++    "message": "Local instance"
++  },
++  "app.curseforge.unavailable": {
++    "message": "CurseForge requires an approved API key for this launcher. No key is configured."
++  },
++  "app.curseforge.version": {
++    "message": "Minecraft version"
++  },
+   "app.debug-export.canceling": {
+     "message": "Canceling export…"
+   },
+@@ -1781,9 +1853,6 @@
+   "app.server-sharing-update.title": {
+     "message": "Share servers with friends"
+   },
+-  "app.settings.app-version": {
+-    "message": "HM Launch {version} · Independent fork of Modrinth App"
+-  },
+   "app.settings.default-instance-options.environment-variables.description": {
+     "message": "Environment variables set when launching an instance."
+   },
+@@ -2885,6 +2954,9 @@
+   "app.settings.game-options.validation.no-compatible-instances": {
+     "message": "Some of your instances cannot use this setting"
+   },
++  "app.settings.hm-launch-version": {
++    "message": "HM Launch {version} · Independent fork of Modrinth App"
++  },
+   "app.settings.java-installations.location.title": {
+     "message": "Java {version, number} location"
+   },
+@@ -3743,6 +3815,9 @@
+   "app.welcome-screen.description": {
+     "message": "Ready to start playing?"
+   },
++  "app.welcome-screen.hm-launch-title": {
++    "message": "Welcome to HM Launch"
++  },
+   "app.welcome-screen.import-from-launcher": {
+     "message": "Import from launcher"
+   },
+@@ -3752,9 +3827,6 @@
+   "app.welcome-screen.quick-create-hint": {
+     "message": "Press <shortcut>N</shortcut> to quick create an instance"
+   },
+-  "app.welcome-screen.title": {
+-    "message": "Welcome to Modrinth"
+-  },
+   "app.world.server-modal.placeholder-address": {
+     "message": "example.modrinth.gg"
+   },
+diff --git a/apps/app-frontend/src/platform/app-lib/curseforge/commands.ts b/apps/app-frontend/src/platform/app-lib/curseforge/commands.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..0c0061a0d4a6be12a142d40c04e2d9c95402078d
+--- /dev/null
++++ b/apps/app-frontend/src/platform/app-lib/curseforge/commands.ts
+@@ -0,0 +1,43 @@
++import { invoke } from '@tauri-apps/api/core'
++
++export type Kind = 'modpack' | 'mod' | 'resourcepack' | 'shader'
++export interface Search {
++	kind: Kind
++	query: string
++	gameVersion: string
++	loader: string | null
++	index: number
++}
++
++export interface Project {
++	id: number
++	name: string
++	summary: string
++	isAvailable: boolean
++	allowModDistribution: boolean | null
++}
++
++export interface File {
++	id: number
++	modId: number
++	displayName: string
++	fileName: string
++	gameVersions: string[]
++	isAvailable: boolean
++}
++
++export function available() {
++	return invoke<boolean>('plugin:install|curseforge_available')
++}
++
++export function search(request: Search) {
++	return invoke<Project[]>('plugin:install|curseforge_search', { request })
++}
++
++export function files(project: number, kind: Kind, version: string, loader: string | null) {
++	return invoke<File[]>('plugin:install|curseforge_files', { project, kind, version, loader })
++}
++
++export function install(project: number, file: number, kind: Kind, target: string | null) {
++	return invoke<string>('plugin:install|curseforge_install', { project, file, kind, target })
++}
+diff --git a/apps/app-frontend/src/providers/setup/creation-modal.ts b/apps/app-frontend/src/providers/setup/creation-modal.ts
+index 0c121e5198e9b84f9960d9218dedaea0a818e098..f748fa235a7ca1b9a1051294dc87cec63a080ba0 100644
+--- a/apps/app-frontend/src/providers/setup/creation-modal.ts
++++ b/apps/app-frontend/src/providers/setup/creation-modal.ts
+@@ -206,6 +206,11 @@ export function setupCreationModal(
+ 		router.push(`/instance/${encodeURIComponent(instanceId)}/`)
+ 	}
+ 
++	function handleBrowseCurseForge() {
++		installationModal.value?.hide()
++		void router.push({ name: 'CurseForge', params: { kind: 'modpack' } })
++	}
++
+ 	function handleBrowseModpacks() {
+ 		installationModal.value?.hide()
+ 		router.push('/browse/modpack')
+@@ -229,6 +234,7 @@ export function setupCreationModal(
+ 		fetchExistingInstanceNames,
+ 		handleCreate,
+ 		handleBrowseModpacks,
++		handleBrowseCurseForge,
+ 		searchProjects,
+ 		getLoaderManifest,
+ 		setModpackAlreadyInstalledModal,
+diff --git a/apps/app-frontend/src/routes.js b/apps/app-frontend/src/routes.js
+index 2060b14bac45fb7cce2461f8a68f6100567c13b8..9d6b3eb9155e899f30b5fdb6f8b96f206043c5a7 100644
+--- a/apps/app-frontend/src/routes.js
++++ b/apps/app-frontend/src/routes.js
+@@ -55,6 +55,11 @@ export default new createRouter({
+ 				},
+ 			],
+ 		},
++		{
++			path: '/browse/curseforge/:kind?',
++			name: 'CurseForge',
++			component: () => import('@/features/curseforge/CurseForgePage.vue'),
++		},
+ 		{
+ 			path: '/browse/:projectType',
+ 			name: 'Discover content',
+diff --git a/packages/ui/src/components/flows/creation-flow-modal/components/SetupTypeStage.vue b/packages/ui/src/components/flows/creation-flow-modal/components/SetupTypeStage.vue
+index 15092c2f7bc3344eebe2fbf307dcc2e2370a39aa..09096847907d19fafcbb23beced7e81865afe91f 100644
+--- a/packages/ui/src/components/flows/creation-flow-modal/components/SetupTypeStage.vue
++++ b/packages/ui/src/components/flows/creation-flow-modal/components/SetupTypeStage.vue
+@@ -68,6 +68,14 @@
+ 					:description="formatMessage(messages.modpackBaseDescription)"
+ 					@click="browseModpacks"
+ 				/>
++				<BigOptionButton
++					v-if="ctx.browseCurseForge"
++					:disabled="ctx.navigating.value"
++					:icon="CompassIcon"
++					title="CurseForge"
++					:description="formatMessage(messages.curseforgeBrowse)"
++					@click="ctx.browseCurseForge()"
++				/>
+ 				<BigOptionButton
+ 					:disabled="ctx.navigating.value"
+ 					:icon="UploadIcon"
+@@ -161,6 +169,10 @@ const searchLoading = ref(false)
+ const projectSearchCombobox = ref<{ $el: HTMLElement }>()
+ 
+ const messages = defineMessages({
++	curseforgeBrowse: {
++		id: 'creation-flow.modal.setup-type.curseforge-browse',
++		defaultMessage: 'Browse CurseForge modpacks',
++	},
+ 	knownProjectPrompt: {
+ 		id: 'creation-flow.modal.project.known-project.prompt',
+ 		defaultMessage: 'Already know what you want to play?',
+diff --git a/packages/ui/src/components/flows/creation-flow-modal/creation-flow-context.ts b/packages/ui/src/components/flows/creation-flow-modal/creation-flow-context.ts
+index fec61af8c690f4bf8cb23ae0809c58ddba3f8ebc..bdccd097402365cb47f22cd976e47393ad0faaa4 100644
+--- a/packages/ui/src/components/flows/creation-flow-modal/creation-flow-context.ts
++++ b/packages/ui/src/components/flows/creation-flow-modal/creation-flow-context.ts
+@@ -266,6 +266,7 @@ export interface CreationFlowContextValue {
+ 	setSetupType: (type: SetupType) => void
+ 	setImportMode: () => void
+ 	browseModpacks: () => Promise<void>
++	browseCurseForge?: () => void
+ 	selectProject: (projectId: string, projectType: string, versionId?: string) => Promise<void>
+ 	installServerContent: (serverId: string, worldId: string) => Promise<void>
+ 	finish: () => void
+@@ -314,6 +315,7 @@ export interface CreationFlowOptions {
+ 	fetchExistingInstanceNames?: () => Promise<string[]>
+ 	onBack?: () => boolean | void
+ 	browseModpacks?: () => Promise<void>
++	browseCurseForge?: () => void
+ 	searchProjects?: (query: string, limit?: number) => Promise<ProjectSearchResult>
+ 	prepareProjectInstall?: (
+ 		projectId: string,
+@@ -874,6 +876,7 @@ export function createCreationFlowContext(
+ 		setSetupType,
+ 		setImportMode,
+ 		browseModpacks,
++		browseCurseForge: options.browseCurseForge,
+ 		selectProject,
+ 		installServerContent: (serverId, worldId) =>
+ 			installServerContent(client, contextValue, serverId, worldId),
+diff --git a/packages/ui/src/components/flows/creation-flow-modal/index.vue b/packages/ui/src/components/flows/creation-flow-modal/index.vue
+index 99147bb6e527f5f232cdbca903a6f13e2f1e9c3c..3e9a038125c70dcf2da1e21b0bea287bbda61ba2 100644
+--- a/packages/ui/src/components/flows/creation-flow-modal/index.vue
++++ b/packages/ui/src/components/flows/creation-flow-modal/index.vue
+@@ -42,6 +42,7 @@ const props = withDefaults(
+ 		fetchExistingInstanceNames?: () => Promise<string[]>
+ 		onBack?: (() => boolean | void) | null
+ 		browseModpacks?: () => Promise<void>
++		browseCurseForge?: () => void
+ 		fade?: 'standard' | 'warning' | 'danger'
+ 		searchProjects?: (query: string, limit?: number) => Promise<ProjectSearchResult>
+ 		prepareProjectInstall?: (
+@@ -97,6 +98,7 @@ const ctx = createCreationFlowContext(
+ 		fetchExistingInstanceNames: props.fetchExistingInstanceNames,
+ 		onBack: props.onBack ?? undefined,
+ 		browseModpacks: props.browseModpacks,
++		browseCurseForge: props.browseCurseForge,
+ 		searchProjects: props.searchProjects,
+ 		prepareProjectInstall: props.prepareProjectInstall,
+ 		createProjectInstall: props.createProjectInstall,

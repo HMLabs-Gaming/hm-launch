@@ -1,0 +1,43 @@
+diff --git a/packages/app-lib/src/state/discord.rs b/packages/app-lib/src/state/discord.rs
+index f3f78fb4f9d1112b175b2a50d9082c6202bb4f55..d830ac167ba8703d766bd69c49981288c50294ff 100644
+--- a/packages/app-lib/src/state/discord.rs
++++ b/packages/app-lib/src/state/discord.rs
+@@ -9,6 +9,16 @@ use tokio::sync::RwLock;
+ 
+ use crate::state::ProcessManager;
+ 
++const DISCORD_APPLICATION_ID: &str = "1586921643098243286";
++
++fn launch_activity(message: &str) -> Activity<'_> {
++    Activity::new().name("HM Launch").state(message).assets(
++        Assets::new()
++            .large_image("hm_launch")
++            .large_text("HM Launch"),
++    )
++}
++
+ pub struct DiscordGuard {
+     client: Arc<RwLock<DiscordIpcClient>>,
+     connected: Arc<AtomicBool>,
+@@ -18,7 +28,7 @@ impl DiscordGuard {
+     /// Initialize discord IPC client, and attempt to connect to it
+     /// If it fails, it will still return a DiscordGuard, but the client will be unconnected
+     pub fn init() -> crate::Result<DiscordGuard> {
+-        let dipc = DiscordIpcClient::new("1123683254248148992");
++        let dipc = DiscordIpcClient::new(DISCORD_APPLICATION_ID);
+ 
+         Ok(DiscordGuard {
+             client: Arc::new(RwLock::new(dipc)),
+@@ -71,11 +81,7 @@ impl DiscordGuard {
+             return Ok(());
+         }
+ 
+-        let activity = Activity::new().state(msg).assets(
+-            Assets::new()
+-                .large_image("modrinth_simple")
+-                .large_text("Modrinth Logo"),
+-        );
++        let activity = launch_activity(msg);
+ 
+         // Attempt to set the activity
+         // If the existing connection fails, attempt to reconnect and try again

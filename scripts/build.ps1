@@ -1,0 +1,63 @@
+param(
+    [Parameter(Mandatory)][string]$Source,
+    [Parameter(Mandatory)][string]$Tag,
+    [Parameter(Mandatory)][string]$Sha
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$sourcePath = (Resolve-Path -LiteralPath $Source).Path
+& python -B "$PSScriptRoot/verify.py" $sourcePath $Tag $Sha
+Push-Location $sourcePath
+try {
+    $env:SQLX_OFFLINE = 'true'
+    Remove-Item Env:HM_LAUNCH_CURSEFORGE_KEY_FILE -ErrorAction SilentlyContinue
+    $env:CARGO_NET_GIT_FETCH_WITH_CLI = 'true'
+    $env:CARGO_PROFILE_RELEASE_LTO = 'thin'
+    $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '16'
+    $env:TURBO_TELEMETRY_DISABLED = '1'
+    $env:CI = 'true'
+    $env:COREPACK_ENABLE_DOWNLOAD_PROMPT = '0'
+    $env:COREPACK_ENABLE_AUTO_PIN = '0'
+    $urls = @('MODRINTH_URL','MODRINTH_API_BASE_URL','SHARED_INSTANCES_API_BASE_URL',
+        'MODRINTH_ARCHON_BASE_URL','MODRINTH_API_URL','MODRINTH_API_URL_V3',
+        'MODRINTH_SOCKET_URL','MODRINTH_LAUNCHER_META_URL')
+    foreach ($line in Get-Content packages/app-lib/.env.prod) {
+        if ($line -match '^([A-Z0-9_]+)=((?:https|wss)://[a-z0-9.-]+\.modrinth\.com/(?:v[23]/)?|https://modrinth\.com/)$') {
+            if ($Matches[1] -in $urls) {
+                [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
+                $urls = $urls -ne $Matches[1]
+            }
+        }
+    }
+    if ($urls.Count -ne 0) { throw 'Missing public production URLs' }
+    $pin = (Get-Content rust-toolchain.toml | Select-String '^channel = "([0-9]+\.[0-9]+\.[0-9]+)"$')
+    if ($pin.Count -ne 1) { throw 'Expected an exact Rust toolchain pin' }
+    $rust = $pin.Matches[0].Groups[1].Value
+    rustup toolchain install $rust --profile default --target x86_64-pc-windows-msvc
+    $env:RUSTUP_TOOLCHAIN = $rust
+    rustc --version
+    cargo fmt --all --check
+    cargo metadata --format-version 1 --locked --no-deps | Out-Null
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    $msvc = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if (-not $msvc -or -not (Get-Item "$msvc/VC/Tools/MSVC/*/bin/Hostx64/x64/cl.exe") -or
+        -not (Get-Item "${env:ProgramFiles(x86)}/Windows Kits/10/Lib/*/um/x64/kernel32.lib")) {
+        throw 'Missing Windows x64 compiler or SDK'
+    }
+    java -version
+    corepack enable
+    $manager = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager
+    if ($manager -notmatch '^pnpm@([0-9]+\.[0-9]+\.[0-9]+)$') { throw 'Expected exact pnpm version' }
+    $expectedPnpm = $Matches[1]
+    if ((corepack pnpm --version) -ne $expectedPnpm) { throw 'Unexpected pnpm version' }
+    corepack pnpm install --frozen-lockfile --ignore-scripts
+    node "$PSScriptRoot/test-appearance.mjs" $sourcePath
+    node "$PSScriptRoot/test-provider.mjs" $sourcePath
+    cargo test --locked --release --target x86_64-pc-windows-msvc -p theseus --lib --features tauri curseforge
+    corepack pnpm --filter=@modrinth/app run tauri build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
+    git diff --exit-code
+    & python -B "$PSScriptRoot/verify.py" $sourcePath $Tag $Sha --output
+    & python -B "$PSScriptRoot/smoke.py" $sourcePath
+} finally {
+    Pop-Location
+}

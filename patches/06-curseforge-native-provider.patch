@@ -1,0 +1,992 @@
+diff --git a/apps/app/build.rs b/apps/app/build.rs
+index 8bc4512961a6c51008039cc222831980f5ab9568..6ae82df8adff3155d6a27cc8070b4f7782ceb28f 100644
+--- a/apps/app/build.rs
++++ b/apps/app/build.rs
+@@ -160,6 +160,10 @@ fn main() {
+                 "install",
+                 InlinedPlugin::new()
+                     .commands(&[
++                        "curseforge_available",
++                        "curseforge_search",
++                        "curseforge_files",
++                        "curseforge_install",
+                         "install_get_modpack_preview",
+                         "install_create_instance",
+                         "install_create_modpack_instance",
+diff --git a/apps/app/src/api/install.rs b/apps/app/src/api/install.rs
+index 0b2bf73a92e73d985f2fe3774005bea4d6b23f18..c51611b3711ee6c47ed695d2e1e0e551c49bf357 100644
+--- a/apps/app/src/api/install.rs
++++ b/apps/app/src/api/install.rs
+@@ -17,6 +17,10 @@ use uuid::Uuid;
+ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+     tauri::plugin::Builder::new("install")
+         .invoke_handler(tauri::generate_handler![
++            curseforge_available,
++            curseforge_search,
++            curseforge_files,
++            curseforge_install,
+             install_get_modpack_preview,
+             install_create_instance,
+             install_create_modpack_instance,
+@@ -347,3 +351,38 @@ pub async fn install_job_set_support_paste_url(
+     )
+     .await?)
+ }
++
++#[tauri::command]
++pub fn curseforge_available() -> bool {
++    theseus::curseforge::available()
++}
++
++#[tauri::command]
++pub async fn curseforge_search(
++    request: theseus::curseforge::Search,
++) -> Result<Vec<theseus::curseforge::Project>> {
++    Ok(theseus::curseforge::search(request).await?)
++}
++
++#[tauri::command]
++pub async fn curseforge_files(
++    project: u32,
++    kind: theseus::curseforge::Kind,
++    version: String,
++    loader: Option<ModLoader>,
++) -> Result<Vec<theseus::curseforge::File>> {
++    Ok(theseus::curseforge::files(project, kind, version, loader).await?)
++}
++
++#[tauri::command]
++pub async fn curseforge_install(
++    project: u32,
++    file: u32,
++    kind: theseus::curseforge::Kind,
++    target: Option<String>,
++) -> Result<String> {
++    Ok(
++        theseus::curseforge::install_project(project, file, kind, target)
++            .await?,
++    )
++}
+diff --git a/packages/app-lib/src/api/curseforge.rs b/packages/app-lib/src/api/curseforge.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff358f6e0f416f2e855a59f641ee3d8ded944639
+--- /dev/null
++++ b/packages/app-lib/src/api/curseforge.rs
+@@ -0,0 +1,892 @@
++//! CurseForge's native client keeps credentials out of the webview and download requests.
++use crate::data::{InstanceLink, ModLoader, ProjectType};
++use crate::{install, instance};
++use anyhow::{Context, bail, ensure};
++use reqwest::{Client, Url};
++use serde::{Deserialize, Serialize, de::DeserializeOwned};
++use std::collections::{BTreeMap, HashSet, VecDeque};
++use std::io::Read;
++use std::path::Path;
++use std::time::Duration;
++
++use tokio::io::AsyncWriteExt;
++use zip::ZipArchive;
++
++const MINECRAFT: u32 = 432;
++const MAX_FILE: u64 = 512 * 1024 * 1024;
++const MAX_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
++const MAX_FILES: usize = 512;
++const PAGE: u32 = 25;
++
++#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
++#[serde(rename_all = "lowercase")]
++pub enum Kind {
++    Modpack,
++    Mod,
++    Resourcepack,
++    Shader,
++}
++
++impl Kind {
++    fn class(self) -> u32 {
++        match self {
++            Self::Modpack => 4471,
++            Self::Mod => 6,
++            Self::Resourcepack => 12,
++            Self::Shader => 6552,
++        }
++    }
++
++    fn content(self) -> anyhow::Result<ProjectType> {
++        Ok(match self {
++            Self::Modpack => bail!("A modpack requires a new instance"),
++            Self::Mod => ProjectType::Mod,
++            Self::Resourcepack => ProjectType::ResourcePack,
++            Self::Shader => ProjectType::ShaderPack,
++        })
++    }
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct Search {
++    pub kind: Kind,
++    pub query: String,
++    pub game_version: String,
++    pub loader: Option<ModLoader>,
++    pub index: u32,
++}
++
++#[derive(Deserialize, Serialize)]
++#[serde(rename_all = "camelCase")]
++pub struct Project {
++    id: u32,
++    game_id: u32,
++    class_id: u32,
++    name: String,
++    summary: String,
++    allow_mod_distribution: Option<bool>,
++    is_available: bool,
++}
++
++#[derive(Deserialize, Serialize)]
++#[serde(rename_all = "camelCase")]
++pub struct File {
++    id: u32,
++    mod_id: u32,
++    game_id: u32,
++    display_name: String,
++    file_name: String,
++    game_versions: Vec<String>,
++    is_available: bool,
++    #[serde(skip_serializing)]
++    download_url: Option<Url>,
++    #[serde(skip_serializing)]
++    file_length: u64,
++    #[serde(skip_serializing)]
++    hashes: Vec<Hash>,
++    #[serde(skip_serializing)]
++    dependencies: Vec<Dependency>,
++}
++
++#[derive(Deserialize)]
++struct Hash {
++    algo: u32,
++    value: String,
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase")]
++struct Dependency {
++    mod_id: u32,
++    relation_type: u32,
++}
++
++#[derive(Deserialize)]
++struct Response<T> {
++    data: T,
++}
++
++struct Api {
++    http: Client,
++    key: reqwest::header::HeaderValue,
++    base: String,
++}
++
++fn key_file() -> Option<std::path::PathBuf> {
++    let path = std::path::PathBuf::from(std::env::var_os(
++        "HM_LAUNCH_CURSEFORGE_KEY_FILE",
++    )?);
++    let meta = std::fs::symlink_metadata(&path).ok()?;
++    (path.is_absolute() && meta.is_file() && (1..=1024).contains(&meta.len()))
++        .then_some(path)
++}
++
++pub fn available() -> bool {
++    key_file().is_some()
++}
++
++fn loader_id(loader: ModLoader) -> anyhow::Result<u32> {
++    Ok(match loader {
++        ModLoader::Forge => 1,
++        ModLoader::Fabric => 4,
++        ModLoader::Quilt => 5,
++        ModLoader::NeoForge => 6,
++        ModLoader::Vanilla => bail!("Mods require a compatible loader"),
++    })
++}
++
++fn filters(
++    version: &str,
++    loader: Option<ModLoader>,
++) -> anyhow::Result<Vec<(&'static str, String)>> {
++    ensure!(
++        version.len() <= 64
++            && version
++                .chars()
++                .all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c)),
++        "Invalid Minecraft version"
++    );
++    let mut params = vec![];
++    if !version.is_empty() {
++        params.push(("gameVersion", version.to_owned()));
++    }
++    if let Some(loader) = loader {
++        params.push(("modLoaderType", loader_id(loader)?.to_string()));
++    }
++    Ok(params)
++}
++
++impl Api {
++    fn new() -> anyhow::Result<Self> {
++        let path = key_file().context("CurseForge is not configured")?;
++        let value = std::fs::read_to_string(path).map_err(|_| {
++            anyhow::anyhow!("Cannot read CurseForge configuration")
++        })?;
++        ensure!(!value.trim().is_empty(), "CurseForge is not configured");
++        let mut key = reqwest::header::HeaderValue::from_str(value.trim())
++            .map_err(|_| anyhow::anyhow!("Invalid CurseForge configuration"))?;
++        key.set_sensitive(true);
++        Ok(Self {
++            http: Client::builder()
++                .https_only(true)
++                .redirect(reqwest::redirect::Policy::none())
++                .timeout(Duration::from_secs(120))
++                .build()?,
++            key,
++            base: "https://api.curseforge.com/v1".into(),
++        })
++    }
++
++    async fn get<T: DeserializeOwned>(
++        &self,
++        path: &str,
++        params: &[(&str, String)],
++    ) -> anyhow::Result<T> {
++        let response = self
++            .http
++            .get(format!("{}{path}", self.base))
++            .header("x-api-key", self.key.clone())
++            .query(params)
++            .send()
++            .await
++            .map_err(|_| anyhow::anyhow!("CurseForge request failed"))?;
++        ensure!(
++            response.status().is_success(),
++            "CurseForge API returned {}",
++            response.status()
++        );
++        let data = response
++            .json::<Response<T>>()
++            .await
++            .context("Invalid CurseForge API response")?;
++        Ok(data.data)
++    }
++
++    async fn search(&self, search: Search) -> anyhow::Result<Vec<Project>> {
++        ensure!(
++            search.query.len() <= 128 && search.index < 10000,
++            "Invalid CurseForge search"
++        );
++        let mut params = filters(&search.game_version, search.loader)?;
++        params.extend([
++            ("gameId", MINECRAFT.to_string()),
++            ("classId", search.kind.class().to_string()),
++            ("searchFilter", search.query),
++            ("index", search.index.to_string()),
++            ("pageSize", PAGE.to_string()),
++            ("sortField", "2".into()),
++            ("sortOrder", "desc".into()),
++        ]);
++        let projects: Vec<Project> = self.get("/mods/search", &params).await?;
++        ensure!(
++            projects
++                .iter()
++                .all(|p| p.game_id == MINECRAFT
++                    && p.class_id == search.kind.class()),
++            "Unexpected CurseForge search result"
++        );
++        Ok(projects)
++    }
++
++    async fn project(&self, id: u32, kind: Kind) -> anyhow::Result<Project> {
++        let project: Project = self.get(&format!("/mods/{id}"), &[]).await?;
++        ensure!(
++            project.id == id
++                && project.game_id == MINECRAFT
++                && project.class_id == kind.class(),
++            "Wrong CurseForge project"
++        );
++        ensure!(
++            project.is_available
++                && project.allow_mod_distribution != Some(false),
++            "CurseForge distribution is blocked for project {id}"
++        );
++        Ok(project)
++    }
++
++    async fn files(
++        &self,
++        id: u32,
++        version: &str,
++        loader: Option<ModLoader>,
++    ) -> anyhow::Result<Vec<File>> {
++        let mut params = filters(version, loader)?;
++        params.push(("pageSize", "50".into()));
++        let files: Vec<File> =
++            self.get(&format!("/mods/{id}/files"), &params).await?;
++        ensure!(
++            files
++                .iter()
++                .all(|f| f.mod_id == id && f.game_id == MINECRAFT),
++            "Unexpected CurseForge files"
++        );
++        Ok(files
++            .into_iter()
++            .filter(|f| f.compatible(version, loader))
++            .map(|mut file| {
++                file.is_available &= file.download_url.is_some();
++                file
++            })
++            .collect())
++    }
++
++    async fn file(&self, project: u32, id: u32) -> anyhow::Result<File> {
++        let file: File = self
++            .get(&format!("/mods/{project}/files/{id}"), &[])
++            .await?;
++        ensure!(
++            file.id == id
++                && file.mod_id == project
++                && file.game_id == MINECRAFT,
++            "Wrong CurseForge file"
++        );
++        Ok(file)
++    }
++
++    async fn download(
++        &self,
++        file: &File,
++        dir: &Path,
++        remaining: &mut u64,
++    ) -> anyhow::Result<()> {
++        let url = file.download()?;
++        ensure!(
++            file.file_length > 0
++                && file.file_length <= MAX_FILE
++                && file.file_length <= *remaining,
++            "CurseForge download exceeds the size limit"
++        );
++        let mut response = self
++            .http
++            .get(url)
++            .send()
++            .await
++            .map_err(|_| anyhow::anyhow!("CurseForge download failed"))?;
++        ensure!(
++            response.status().is_success(),
++            "CurseForge download returned {}",
++            response.status()
++        );
++        let mut output = tokio::fs::OpenOptions::new()
++            .create_new(true)
++            .write(true)
++            .open(dir.join(&file.file_name))
++            .await?;
++        let mut hasher = sha1_smol::Sha1::new();
++        let mut length = 0;
++        while let Some(bytes) = response.chunk().await? {
++            length += bytes.len() as u64;
++            ensure!(
++                length <= file.file_length,
++                "CurseForge download is larger than advertised"
++            );
++            hasher.update(&bytes);
++            output.write_all(&bytes).await?;
++        }
++        output.flush().await?;
++        ensure!(length == file.file_length, "Incomplete CurseForge download");
++        file.verify_hash(&hasher.hexdigest())?;
++        *remaining -= length;
++        Ok(())
++    }
++}
++
++impl File {
++    fn compatible(&self, version: &str, loader: Option<ModLoader>) -> bool {
++        (version.is_empty() || self.game_versions.iter().any(|v| v == version))
++            && loader.is_none_or(|loader| {
++                self.game_versions
++                    .iter()
++                    .any(|v| v.eq_ignore_ascii_case(loader.as_str()))
++            })
++    }
++
++    fn download(&self) -> anyhow::Result<Url> {
++        ensure!(
++            self.is_available,
++            "CurseForge distribution is blocked for file {}",
++            self.id
++        );
++        safe_path(&self.file_name)?;
++        ensure!(
++            path_util::is_safe_file_name(&self.file_name),
++            "Invalid CurseForge filename"
++        );
++        let url = self.download_url.as_ref().context(
++            "CurseForge distribution is blocked: missing download URL",
++        )?;
++        ensure!(
++            url.scheme() == "https"
++                && url.username().is_empty()
++                && url.password().is_none()
++                && url.port().is_none()
++                && url
++                    .host_str()
++                    .is_some_and(|host| host.ends_with(".forgecdn.net")),
++            "Untrusted CurseForge download URL"
++        );
++        Ok(url.clone())
++    }
++
++    fn verify_hash(&self, actual: &str) -> anyhow::Result<()> {
++        let sha1 = self
++            .hashes
++            .iter()
++            .find(|hash| hash.algo == 1)
++            .context("CurseForge file has no SHA-1")?;
++        ensure!(
++            sha1.value.eq_ignore_ascii_case(actual),
++            "CurseForge SHA-1 mismatch"
++        );
++        Ok(())
++    }
++}
++
++pub async fn search(request: Search) -> anyhow::Result<Vec<Project>> {
++    Api::new()?.search(request).await
++}
++
++pub async fn files(
++    project: u32,
++    kind: Kind,
++    version: String,
++    loader: Option<ModLoader>,
++) -> anyhow::Result<Vec<File>> {
++    let api = Api::new()?;
++    api.project(project, kind).await?;
++    api.files(project, &version, loader).await
++}
++
++fn safe_path(path: &str) -> anyhow::Result<()> {
++    ensure!(
++        path.len() <= 240
++            && path.split('/').all(|part| {
++                path_util::is_safe_file_name(part)
++                    && !part.ends_with(['.', ' '])
++                    && !part
++                        .chars()
++                        .any(|c| c.is_control() || "<>:\"|?*".contains(c))
++            }),
++        "Unsafe CurseForge archive path"
++    );
++    Ok(())
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase")]
++struct Manifest {
++    manifest_type: String,
++    manifest_version: u32,
++    minecraft: Minecraft,
++    files: Vec<PackFile>,
++    overrides: String,
++}
++
++#[derive(Deserialize)]
++#[serde(rename_all = "camelCase")]
++struct Minecraft {
++    version: String,
++    mod_loaders: Vec<PackLoader>,
++}
++
++#[derive(Deserialize)]
++struct PackLoader {
++    id: String,
++    primary: bool,
++}
++
++#[derive(Deserialize)]
++struct PackFile {
++    #[serde(rename = "projectID")]
++    project: u32,
++    #[serde(rename = "fileID")]
++    file: u32,
++    required: bool,
++}
++
++fn extract_pack(path: &Path, staging: &Path) -> anyhow::Result<Manifest> {
++    let mut zip = ZipArchive::new(std::fs::File::open(path)?)?;
++    ensure!(zip.len() <= 10000, "Too many CurseForge archive entries");
++    let mut manifest = Vec::new();
++    zip.by_name("manifest.json")?
++        .take(1024 * 1024 + 1)
++        .read_to_end(&mut manifest)?;
++    ensure!(
++        manifest.len() <= 1024 * 1024,
++        "CurseForge manifest too large"
++    );
++    let manifest: Manifest = serde_json::from_slice(&manifest)?;
++    ensure!(
++        manifest.manifest_type == "minecraftModpack"
++            && manifest.manifest_version == 1
++            && manifest.files.len() <= MAX_FILES,
++        "Unsupported CurseForge manifest"
++    );
++    safe_path(&manifest.overrides)?;
++    let prefix = format!("{}/", manifest.overrides);
++    let mut seen = HashSet::new();
++    let mut remaining = MAX_TOTAL;
++    for i in 0..zip.len() {
++        let mut entry = zip.by_index(i)?;
++        let raw_name = entry.name()?;
++        let name = raw_name.trim_end_matches('/');
++        safe_path(name)?;
++        ensure!(
++            entry.enclosed_name().is_some()
++                && !entry.is_symlink()
++                && seen.insert(name.to_lowercase()),
++            "Invalid or duplicate CurseForge archive entry"
++        );
++        if entry.is_dir() {
++            continue;
++        }
++        let Some(relative) = name.strip_prefix(&prefix) else {
++            continue;
++        };
++        ensure!(
++            relative.split('/').all(|part| !part.starts_with('.')),
++            "Hidden override path"
++        );
++        ensure!(
++            entry.size() <= MAX_FILE && entry.size() <= remaining,
++            "CurseForge overrides too large"
++        );
++        let dest = staging.join(relative);
++        std::fs::create_dir_all(
++            dest.parent().context("Missing override parent")?,
++        )?;
++        let mut output = std::fs::OpenOptions::new()
++            .write(true)
++            .create_new(true)
++            .open(dest)?;
++        let expected = entry.size();
++        let written =
++            std::io::copy(&mut entry.by_ref().take(expected + 1), &mut output)?;
++        ensure!(written == expected, "Invalid CurseForge override size");
++        remaining -= written;
++    }
++    Ok(manifest)
++}
++
++fn pack_loader(pack: &Manifest) -> anyhow::Result<(ModLoader, Option<String>)> {
++    let game = &pack.minecraft.version;
++    ensure!(!game.is_empty(), "Missing Minecraft version");
++    filters(game, None)?;
++    if pack.minecraft.mod_loaders.is_empty() {
++        return Ok((ModLoader::Vanilla, None));
++    }
++    let mut primary = pack.minecraft.mod_loaders.iter().filter(|l| l.primary);
++    let id = &primary.next().context("Missing primary mod loader")?.id;
++    ensure!(primary.next().is_none(), "Ambiguous primary mod loader");
++    let (loader, version) =
++        crate::pack::import::curseforge::parse_mod_loader(id, game)?;
++    ensure!(
++        version.len() <= 100
++            && version
++                .chars()
++                .all(|c| c.is_ascii_alphanumeric() || ".-_+".contains(c)),
++        "Invalid loader version"
++    );
++    Ok((loader, Some(version.to_owned())))
++}
++
++struct Staged {
++    dir: tempfile::TempDir,
++    files: Vec<(ProjectType, String)>,
++    remaining: u64,
++}
++
++impl Staged {
++    fn new() -> anyhow::Result<Self> {
++        Ok(Self {
++            dir: tempfile::tempdir()?,
++            files: vec![],
++            remaining: MAX_TOTAL,
++        })
++    }
++
++    async fn resolve(
++        &mut self,
++        api: &Api,
++        kind: Kind,
++        pins: BTreeMap<u32, u32>,
++        version: &str,
++        loader: ModLoader,
++    ) -> anyhow::Result<()> {
++        let mut pending = VecDeque::from_iter(pins.keys().copied());
++        let mut seen = HashSet::new();
++        let mut incompatible = HashSet::new();
++        while let Some(project) = pending.pop_front() {
++            if !seen.insert(project) {
++                continue;
++            }
++            ensure!(
++                seen.len() <= MAX_FILES,
++                "Too many CurseForge dependencies"
++            );
++            let kind = if pins.contains_key(&project) {
++                kind
++            } else {
++                Kind::Mod
++            };
++            api.project(project, kind).await?;
++            let filter = (kind == Kind::Mod).then_some(loader);
++            let file = if let Some(id) = pins.get(&project) {
++                api.file(project, *id).await?
++            } else {
++                api.files(project, version, filter)
++                    .await?
++                    .into_iter()
++                    .find(|f| f.is_available && f.download_url.is_some())
++                    .context(
++                        "No compatible, distributable CurseForge dependency",
++                    )?
++            };
++            ensure!(
++                file.compatible(version, filter),
++                "Incompatible Minecraft version or loader for project {project}"
++            );
++            for dependency in &file.dependencies {
++                match dependency.relation_type {
++                    3 => pending.push_back(dependency.mod_id),
++                    5 => {
++                        incompatible.insert(dependency.mod_id);
++                    }
++                    _ => {}
++                }
++            }
++            let project_type = kind.content()?;
++            let ext = if kind == Kind::Mod { ".jar" } else { ".zip" };
++            ensure!(
++                file.file_name.to_ascii_lowercase().ends_with(ext),
++                "Unexpected CurseForge file type"
++            );
++            api.download(&file, self.dir.path(), &mut self.remaining)
++                .await?;
++            self.files.push((project_type, file.file_name));
++        }
++        ensure!(
++            seen.is_disjoint(&incompatible),
++            "Incompatible CurseForge dependency"
++        );
++        Ok(())
++    }
++
++    async fn add_content(&self, id: &str) -> anyhow::Result<()> {
++        let root = instance::get_full_path(id).await?;
++        let mut installed = Vec::new();
++        for (kind, name) in &self.files {
++            let path = root.join(kind.get_folder()).join(name);
++            ensure!(
++                !path.try_exists()?
++                    && !path
++                        .with_file_name(format!("{name}.disabled"))
++                        .try_exists()?,
++                "File already present: {name}"
++            );
++        }
++        for (kind, name) in &self.files {
++            match instance::add_project_from_path(
++                id,
++                &self.dir.path().join(name),
++                Some(*kind),
++            )
++            .await
++            {
++                Ok(path) => installed.push(path),
++                Err(error) => {
++                    for path in installed.iter().rev() {
++                        instance::remove_project(id, path).await.context(
++                            "CurseForge installation rollback failed",
++                        )?;
++                    }
++                    return Err(error.into());
++                }
++            }
++        }
++        Ok(())
++    }
++}
++
++async fn apply_overrides(id: &str, folder: &Path) -> anyhow::Result<()> {
++    for path in crate::pack::import::get_all_subfiles(folder, false).await? {
++        let relative = path
++            .strip_prefix(folder)?
++            .to_str()
++            .context("Invalid override path")?
++            .replace('\\', "/");
++        if let Some(kind) = ProjectType::get_from_parent_folder(&path) {
++            ensure!(
++                relative.split('/').count() == 2,
++                "Nested content override"
++            );
++            let target = instance::get_full_path(id).await?.join(&relative);
++            ensure!(!target.try_exists()?, "Duplicate content override");
++            instance::add_project_from_path(id, &path, Some(kind)).await?;
++        } else {
++            let bytes = tokio::fs::read(&path).await?;
++            instance::write_instance_file(id, &relative, &bytes, true).await?;
++        }
++    }
++    Ok(())
++}
++
++pub async fn install_project(
++    project: u32,
++    file: u32,
++    kind: Kind,
++    target: Option<String>,
++) -> anyhow::Result<String> {
++    let api = Api::new()?;
++    let mut staged = Staged::new()?;
++    if kind != Kind::Modpack {
++        let id = target
++            .context("Select a local instance before installing content")?;
++        let metadata = instance::get(&id).await?.context("Unknown instance")?;
++        ensure!(
++            matches!(metadata.link, InstanceLink::Unmanaged)
++                && metadata.shared_instance.is_none()
++                && !metadata.content_locked
++                && !metadata.launch_blocked,
++            "Select an unlocked local instance"
++        );
++        let content = metadata.applied_content_set;
++        staged
++            .resolve(
++                &api,
++                kind,
++                BTreeMap::from([(project, file)]),
++                &content.game_version,
++                content.loader,
++            )
++            .await?;
++        let current =
++            instance::get(&id).await?.context("Instance was removed")?;
++        ensure!(
++            current.applied_content_set.id == content.id
++                && current.applied_content_set.loader == content.loader
++                && current.applied_content_set.game_version
++                    == content.game_version
++                && !current.content_locked
++                && matches!(current.link, InstanceLink::Unmanaged),
++            "Instance changed during download"
++        );
++        staged.add_content(&id).await?;
++        return Ok(id);
++    }
++    ensure!(target.is_none(), "CurseForge packs create a new instance");
++    let pack = api.project(project, kind).await?;
++    let archive = api.file(project, file).await?;
++    ensure!(
++        archive.file_name.to_ascii_lowercase().ends_with(".zip"),
++        "Expected a CurseForge ZIP"
++    );
++    api.download(&archive, staged.dir.path(), &mut staged.remaining)
++        .await?;
++    let overrides = staged.dir.path().join("overrides");
++    std::fs::create_dir(&overrides)?;
++    let zip = staged.dir.path().join(&archive.file_name);
++    let folder = overrides.clone();
++    let manifest =
++        tokio::task::spawn_blocking(move || extract_pack(&zip, &folder))
++            .await??;
++    let (loader, loader_version) = pack_loader(&manifest)?;
++    let version = &manifest.minecraft.version;
++    ensure!(
++        archive.compatible(version, None),
++        "Manifest Minecraft version does not match the selected pack"
++    );
++    let mut pins = BTreeMap::new();
++    for entry in manifest.files.iter().filter(|entry| entry.required) {
++        ensure!(
++            pins.insert(entry.project, entry.file).is_none(),
++            "Duplicate CurseForge pack project"
++        );
++    }
++    staged
++        .resolve(&api, Kind::Mod, pins, version, loader)
++        .await?;
++    let created = instance::create(
++        pack.name,
++        version.clone(),
++        loader,
++        loader_version,
++        None,
++        None,
++        InstanceLink::Unmanaged,
++    )
++    .await?;
++    let id = created.instance.id;
++    let result: anyhow::Result<()> = async {
++        staged.add_content(&id).await?;
++        apply_overrides(&id, &overrides).await?;
++        install::install_existing_instance(id.clone(), false).await?;
++        Ok(())
++    }
++    .await;
++    if let Err(error) = result {
++        instance::remove(&id)
++            .await
++            .context("Failed to remove incomplete CurseForge instance")?;
++        return Err(error);
++    }
++    Ok(id)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use tokio::io::AsyncReadExt;
++    use zip::write::SimpleFileOptions;
++
++    #[tokio::test]
++    async fn search_uses_curseforge_endpoint_and_filters() {
++        crate::install_crypto_provider();
++        let listener =
++            tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
++        let base = format!("http://{}/v1", listener.local_addr().unwrap());
++        let server = tokio::spawn(async move {
++            let (mut socket, _) = listener.accept().await.unwrap();
++            let mut data = [0; 4096];
++            let size = socket.read(&mut data).await.unwrap();
++            let request = std::str::from_utf8(&data[..size]).unwrap();
++            assert!(request.starts_with("GET /v1/mods/search?"));
++            for part in [
++                "gameId=432",
++                "classId=6",
++                "modLoaderType=4",
++                "gameVersion=1.21.1",
++                "searchFilter=Test+mod",
++            ] {
++                assert!(request.contains(part));
++            }
++            assert!(
++                request.to_ascii_lowercase().contains("x-api-key: fixture")
++            );
++            assert!(!request.to_ascii_lowercase().contains("authorization:"));
++            let body = r#"{"data":[{"id":42,"gameId":432,"classId":6,"name":"Fixture","summary":"Test","isAvailable":true}]}"#;
++            socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).as_bytes()).await.unwrap();
++        });
++        let api = Api {
++            http: Client::builder().no_proxy().build().unwrap(),
++            key: reqwest::header::HeaderValue::from_static("fixture"),
++            base,
++        };
++        let projects = api
++            .search(Search {
++                kind: Kind::Mod,
++                query: "Test mod".into(),
++                game_version: "1.21.1".into(),
++                loader: Some(ModLoader::Fabric),
++                index: 0,
++            })
++            .await
++            .unwrap();
++        assert_eq!(projects[0].id, 42);
++        server.await.unwrap();
++    }
++
++    #[test]
++    fn rejects_blocked_files_untrusted_hosts_and_wrong_hashes() {
++        let mut file: File = serde_json::from_str(r#"{"id":99,"modId":42,"gameId":432,"displayName":"test","fileName":"mod.jar","gameVersions":["Fabric","1.21.1"],"isAvailable":true,"fileLength":1,"hashes":[{"algo":1,"value":"a"}],"dependencies":[]}"#).unwrap();
++        assert!(file.compatible("1.21.1", Some(ModLoader::Fabric)));
++        assert!(!file.compatible("1.21.1", Some(ModLoader::Forge)));
++        assert!(file.download().is_err());
++        file.download_url = Some(
++            Url::parse("https://forgecdn.net.example.invalid/file").unwrap(),
++        );
++        assert!(file.download().is_err());
++        file.download_url =
++            Some(Url::parse("https://example.forgecdn.net/file").unwrap());
++        assert!(file.download().is_ok());
++        assert!(file.verify_hash("b").is_err());
++        file.is_available = false;
++        assert!(file.download().is_err());
++        let public = serde_json::to_value(file).unwrap();
++        assert!(public.get("downloadUrl").is_none());
++    }
++
++    #[test]
++    fn manifest_and_overrides_are_bounded_and_relative() {
++        use std::io::Write;
++        let temp = tempfile::tempdir().unwrap();
++        let pack = temp.path().join("pack.zip");
++        let output = temp.path().join("out");
++        let mut writer =
++            zip::ZipWriter::new(std::fs::File::create(&pack).unwrap());
++        writer
++            .start_file("manifest.json", SimpleFileOptions::default())
++            .unwrap();
++        writer.write_all(br#"{"manifestType":"minecraftModpack","manifestVersion":1,"minecraft":{"version":"1.20.1","modLoaders":[{"id":"forge-47.2.0","primary":true}]},"files":[{"projectID":10,"fileID":11,"required":true}],"overrides":"overrides"}"#).unwrap();
++        writer
++            .start_file(
++                "overrides/config/settings.txt",
++                SimpleFileOptions::default(),
++            )
++            .unwrap();
++        writer.write_all(b"example").unwrap();
++        writer.finish().unwrap();
++        let manifest = extract_pack(&pack, &output).unwrap();
++        assert_eq!(
++            pack_loader(&manifest).unwrap(),
++            (ModLoader::Forge, Some("47.2.0".into()))
++        );
++        assert_eq!(
++            std::fs::read(output.join("config/settings.txt")).unwrap(),
++            b"example"
++        );
++        for bad in [
++            "../escape",
++            "/absolute",
++            "C:/file",
++            "a\\b",
++            "CON",
++            "a//b",
++            "a/../b",
++            "bad.",
++        ] {
++            assert!(safe_path(bad).is_err(), "{bad}");
++        }
++    }
++}
+diff --git a/packages/app-lib/src/api/mod.rs b/packages/app-lib/src/api/mod.rs
+index 93084751d9d20faaede831df807b3d0e301fedf3..85f9deeeb6d8dfc7ecc9fe948f87ee85b238a03d 100644
+--- a/packages/app-lib/src/api/mod.rs
++++ b/packages/app-lib/src/api/mod.rs
+@@ -1,6 +1,7 @@
+ //! API for interacting with Theseus
+ pub mod analytics;
+ pub mod cache;
++pub mod curseforge;
+ pub mod debug_info;
+ pub mod friends;
+ pub mod handler;
+diff --git a/packages/app-lib/src/api/pack/import/curseforge.rs b/packages/app-lib/src/api/pack/import/curseforge.rs
+index 83ea234057c0c15f30e3de273dc74184ebc70786..42996a4ba1638d0d9a2c4683a1a11934bac1b7aa 100644
+--- a/packages/app-lib/src/api/pack/import/curseforge.rs
++++ b/packages/app-lib/src/api/pack/import/curseforge.rs
+@@ -46,7 +46,7 @@ pub async fn is_valid_curseforge(instance_folder: PathBuf) -> bool {
+     minecraft_instance.is_ok()
+ }
+ 
+-fn parse_mod_loader<'a>(
++pub(crate) fn parse_mod_loader<'a>(
+     name: &'a str,
+     game_version: &str,
+ ) -> crate::Result<(ModLoader, &'a str)> {

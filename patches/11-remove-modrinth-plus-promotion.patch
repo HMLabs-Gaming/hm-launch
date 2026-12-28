@@ -1,0 +1,170 @@
+diff --git a/apps/app-frontend/src/App.vue b/apps/app-frontend/src/App.vue
+index bf4c8d56a4cec9d5b048d363214cca5e2b3d4c72..e7d6a74537ab23da09d82429823560154c3217de 100644
+--- a/apps/app-frontend/src/App.vue
++++ b/apps/app-frontend/src/App.vue
+@@ -1,7 +1,6 @@
+ <script setup>
+ import { ModrinthApiError } from '@modrinth/api-client'
+ import {
+-	ArrowBigUpDashIcon,
+ 	ArrowLeftRightIcon,
+ 	CompassIcon,
+ 	ImageIcon,
+@@ -160,7 +159,6 @@ import {
+ 	syncedServersQueryOptions,
+ } from '@/helpers/synced-options'
+ import { syncedPackQueryOptions } from '@/helpers/synced-packs'
+-import { hasActivePride26Midas, hasMidasBadge } from '@/helpers/user-campaigns.ts'
+ import { get_user_preferences } from '@/helpers/user-preferences.ts'
+ import { parse_modrinth_user_link } from '@/helpers/users'
+ import {
+@@ -294,12 +292,6 @@ const serverPlay = {
+ 	},
+ }
+ provideServerPlay(serverPlay)
+-const { data: authenticatedModrinthUser } = useQuery({
+-	queryKey: computed(() => ['authenticated-user', 'campaigns', credentials.value?.user?.id]),
+-	queryFn: () => tauriApiClient.labrinth.users_v3.getAuthenticated(),
+-	enabled: () => !!credentials.value?.session,
+-	retry: false,
+-})
+ useQuery({
+ 	queryKey: computed(() => instanceKeys.sharedEligibility(credentials.value?.user?.id)),
+ 	queryFn: can_current_user_use_shared_instances,
+@@ -310,13 +302,7 @@ useQuery({
+ 	refetchOnWindowFocus: false,
+ 	refetchOnReconnect: false,
+ })
+-const hasPlus = computed(
+-	() =>
+-		!!credentials.value?.user &&
+-		(hasMidasBadge(credentials.value.user) ||
+-			hasActivePride26Midas(authenticatedModrinthUser.value?.campaigns?.pride_26)),
+-)
+-const { width: sidebarWidth, animatedWidth: animatedSidebarWidth } = useSidebarSize(hasPlus)
++const { width: sidebarWidth, animatedWidth: animatedSidebarWidth } = useSidebarSize()
+ const sidebarWidthPx = computed(() => `${animatedSidebarWidth.value}px`)
+ const offline = ref(!navigator.onLine)
+ window.addEventListener('offline', () => {
+@@ -581,10 +567,6 @@ const messages = defineMessages({
+ 		id: 'app.restarting',
+ 		defaultMessage: 'Restarting...',
+ 	},
+-	upgradeToModrinthPlus: {
+-		id: 'app.nav.upgrade-to-modrinth-plus',
+-		defaultMessage: 'Upgrade to Modrinth+',
+-	},
+ })
+ 
+ async function setupApp() {
+@@ -1218,16 +1200,6 @@ const modrinthAccountMenuOptions = computed(() => [
+ 		icon: UserIcon,
+ 		action: () => router.push(`/user/${encodeURIComponent(credentials.value.user.username)}`),
+ 	},
+-	{
+-		id: 'plus',
+-		label: formatMessage(messages.upgradeToModrinthPlus),
+-		icon: ArrowBigUpDashIcon,
+-		type: 'link',
+-		href: 'https://modrinth.plus?app',
+-		target: '_blank',
+-		tone: 'purple',
+-		shown: !hasPlus.value,
+-	},
+ 	{
+ 		id: 'add-friend',
+ 		label: formatMessage(messages.addFriend),
+diff --git a/apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts b/apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts
+index 9c6a02459c740ecebbc0aa0fa9af6ea81aebba10..ec599b8a448e23d42557ed89569d289cfb6c68ae 100644
+--- a/apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts
++++ b/apps/app-frontend/src/app/shell/sidebar/sidebar-size.ts
+@@ -1,15 +1,14 @@
+ import { createSharedComposable, useMediaQuery } from '@vueuse/core'
+ import { animate, useMotionValue, useReducedMotion } from 'motion-v'
+-import { computed, type MaybeRefOrGetter, onScopeDispose, ref, toValue, watch } from 'vue'
++import { computed, onScopeDispose, ref, watch } from 'vue'
+ 
+ export const SIDEBAR_WIDTH = 300
+ export const LARGE_SIDEBAR_WIDTH = 336
+ export const LARGE_SIDEBAR_MIN_WINDOW_WIDTH = 1136
+ 
+-export const useSidebarSize = createSharedComposable((hasPlus?: MaybeRefOrGetter<boolean>) => {
++export const useSidebarSize = createSharedComposable(() => {
+ 	const largeWindow = useMediaQuery(`(min-width: ${LARGE_SIDEBAR_MIN_WINDOW_WIDTH}px)`)
+-	const large = computed(() => largeWindow.value && !toValue(hasPlus))
+-	const width = computed(() => (large.value ? LARGE_SIDEBAR_WIDTH : SIDEBAR_WIDTH))
++	const width = computed(() => (largeWindow.value ? LARGE_SIDEBAR_WIDTH : SIDEBAR_WIDTH))
+ 	const reducedMotion = useReducedMotion()
+ 
+ 	const widthValue = useMotionValue(width.value)
+diff --git a/apps/app-frontend/src/helpers/user-campaigns.ts b/apps/app-frontend/src/helpers/user-campaigns.ts
+index fa55a89d3c78b2c3ee9996c1a7d96e450dc714e7..4393336ae31d48a918438d086e89a9c59152a89f 100644
+--- a/apps/app-frontend/src/helpers/user-campaigns.ts
++++ b/apps/app-frontend/src/helpers/user-campaigns.ts
+@@ -1,23 +1,7 @@
+ import type { Labrinth } from '@modrinth/api-client'
+ 
+-const MIDAS_BITFLAG = 1 << 0
+-const PRIDE_26_MIDAS_DURATION_MS = 30 * 24 * 60 * 60 * 1000
+-
+ type Pride26Campaign = Labrinth.Users.v3.Pride26CampaignDonation | null | undefined
+ 
+-export function hasMidasBadge(user?: { badges?: number } | null) {
+-	return !!user?.badges && (user.badges & MIDAS_BITFLAG) === MIDAS_BITFLAG
+-}
+-
+ export function hasPride26Badge(campaign: Pride26Campaign) {
+ 	return campaign?.has_badge === true
+ }
+-
+-export function hasActivePride26Midas(campaign: Pride26Campaign, now = Date.now()) {
+-	if (campaign?.has_midas !== true) {
+-		return false
+-	}
+-
+-	const donatedAt = new Date(campaign.last_donated_at).getTime()
+-	return Number.isFinite(donatedAt) && donatedAt + PRIDE_26_MIDAS_DURATION_MS > now
+-}
+diff --git a/apps/app-frontend/src/locales/en-US/index.json b/apps/app-frontend/src/locales/en-US/index.json
+index 1f7432efcb374a30f0f70ee68766fb18d9e00647..90de6511bf42d0831b2572f738d23021436dc702 100644
+--- a/apps/app-frontend/src/locales/en-US/index.json
++++ b/apps/app-frontend/src/locales/en-US/index.json
+@@ -1634,9 +1634,6 @@
+   "app.nav.sign-in-to-modrinth-account": {
+     "message": "Sign into Modrinth"
+   },
+-  "app.nav.upgrade-to-modrinth-plus": {
+-    "message": "Upgrade to Modrinth+"
+-  },
+   "app.nav.view-profile": {
+     "message": "View profile"
+   },
+diff --git a/packages/ui/src/layouts/shared/user-profile/layout.vue b/packages/ui/src/layouts/shared/user-profile/layout.vue
+index 8ff60e36aad2236fe0e9b90bc2cd11ba8fcee47c..3fe50c3c05f13120254931b48eeda7ac85b58458 100644
+--- a/packages/ui/src/layouts/shared/user-profile/layout.vue
++++ b/packages/ui/src/layouts/shared/user-profile/layout.vue
+@@ -405,7 +405,7 @@
+ 						:downloads="sumDownloads"
+ 						:join-date="new Date(user.created)"
+ 						:role="user.role"
+-						:badges="user.badges"
++						:badges="profileBadges"
+ 						:has-midas="hasMidas"
+ 						:has-pride="hasPride26Badge(user)"
+ 						:earliest-project-by-type="earliestProjectByType"
+@@ -886,8 +886,14 @@ function canSeeProjectStatus(project: Labrinth.Projects.v3.Project) {
+ }
+ 
+ const canSeeCollectionStatus = computed(() => isSelf.value || isStaffViewing.value)
++const profileBadges = computed(() => {
++	const badges = user.value?.badges ?? 0
++	return props.variant === 'app' ? badges & ~UserBadge.MIDAS : badges
++})
+ const hasMidas = computed(
+-	() => Boolean((user.value?.badges ?? 0) & UserBadge.MIDAS) || hasActivePride26Midas(user.value),
++	() =>
++		props.variant === 'web' &&
++		(Boolean(profileBadges.value & UserBadge.MIDAS) || hasActivePride26Midas(user.value)),
+ )
+ const showProjectsEmptyState = computed(
+ 	() =>

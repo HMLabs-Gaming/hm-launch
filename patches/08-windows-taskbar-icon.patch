@@ -1,0 +1,61 @@
+diff --git a/apps/app/Cargo.toml b/apps/app/Cargo.toml
+index 1b6162b2e1af7bfbe1f23c89c323da89817d218f..5b0acad51f3dce12042228c7a812dc319670a20e 100644
+--- a/apps/app/Cargo.toml
++++ b/apps/app/Cargo.toml
+@@ -78,6 +78,7 @@ features = [
+   "Win32_Graphics_Dwm",
+   "Win32_Graphics_Gdi",
+   "Win32_System_Com",
++  "Win32_System_LibraryLoader",
+   "Win32_UI_Shell",
+   "Win32_UI_WindowsAndMessaging",
+ ]
+diff --git a/apps/app/src/main.rs b/apps/app/src/main.rs
+index 267b973afa0fd3d3298f71033c7c5f2383190733..d0e0dfb15cd19a4e0302579292bdd17f07293c4a 100644
+--- a/apps/app/src/main.rs
++++ b/apps/app/src/main.rs
+@@ -122,6 +122,33 @@ async fn set_restart_after_pending_update(
+     Ok(())
+ }
+ 
++#[cfg(target_os = "windows")]
++fn set_large_window_icon(
++    hwnd: windows::Win32::Foundation::HWND,
++) -> windows::core::Result<()> {
++    use windows::Win32::Foundation::{LPARAM, WPARAM};
++    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
++    use windows::Win32::UI::WindowsAndMessaging::{
++        ICON_BIG, LoadIconW, SendMessageW, WM_GETICON, WM_SETICON,
++    };
++    use windows::core::PCWSTR;
++
++    // Tauri embeds the window icon group at 32512. LoadIconW returns a shared handle.
++    const TAURI_ICON: PCWSTR = PCWSTR(32512usize as *const u16);
++    unsafe {
++        let module = GetModuleHandleW(None)?;
++        let icon = LoadIconW(Some(module.into()), TAURI_ICON)?;
++        let kind = Some(WPARAM(ICON_BIG as usize));
++        SendMessageW(hwnd, WM_SETICON, kind, Some(LPARAM(icon.0 as isize)));
++        let applied = SendMessageW(hwnd, WM_GETICON, kind, None);
++        tracing::info!(
++            matched = applied.0 == icon.0 as isize,
++            "HM Launch large window icon"
++        );
++    }
++    Ok(())
++}
++
+ // if Tauri app is called with arguments, then those arguments will be treated as commands
+ // ie: deep links or filepaths for .mrpacks
+ fn main() {
+@@ -237,6 +264,10 @@ fn main() {
+                         }
+                     };
+ 
++                    if let Err(e) = set_large_window_icon(hwnd) {
++                        tracing::warn!("Failed to set large window icon: {e}");
++                    }
++
+                     if let Err(e) = unsafe {
+                         SetWindowPos(
+                             hwnd,
