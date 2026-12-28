@@ -7,11 +7,12 @@ import tempfile
 import time
 import urllib.request
 import winreg
+import zipfile
 from pathlib import Path
 
 from prepare import require
 from release import FORK, sha256, verify_assets
-from smoke import main_window
+from smoke import main_window, run as smoke
 
 OFFICIAL = "https://github.com/modrinth/code/releases/download/v0.25.1/Modrinth.App_0.25.1_x64-setup.exe"
 OFFICIAL_HASH = "40314cfb14dc39217ced85c0bb8b4fc0f96503365907c4a21b4cf84e203482c5"
@@ -58,7 +59,8 @@ def run():
     require(not any(os.getenv(key) for key in ("HM_LAUNCH_CONFIG_DIR", "THESEUS_CONFIG_DIR",
                 "WEBVIEW2_USER_DATA_FOLDER", "HM_LAUNCH_CURSEFORGE_KEY_FILE", "GH_TOKEN", "GITHUB_TOKEN")),
             "Unexpected environment override")
-    names = verify_assets(Path("artifacts"), os.environ["HM_TAG"], os.environ["HM_SHA"], os.environ["GITHUB_SHA"])
+    control = os.getenv("HM_CANDIDATE_SHA") or os.environ["GITHUB_SHA"]
+    names = verify_assets(Path("artifacts"), os.environ["HM_TAG"], os.environ["HM_SHA"], control)
     local, roaming = Path(os.environ["LOCALAPPDATA"]), Path(os.environ["APPDATA"])
     official, hm = local / "Modrinth App", local / "HM Launch"
     original_data, hm_data = roaming / "ModrinthApp", roaming / "eu.hmlabs.hmlaunch"
@@ -83,6 +85,10 @@ def run():
     hm_key = value(winreg.HKEY_CURRENT_USER, UNINSTALL + r"\HM Launch", "UninstallString")
     require(hm_key and hm_key != original_key, "Missing independent uninstall entry")
     print("Both installers and separate uninstall entries verified", flush=True)
+    if os.getenv("HM_CANDIDATE_SHA"):
+        with zipfile.ZipFile(Path("artifacts", names[1])) as source:
+            icon = source.read("source/apps/app/icons/hm-launch.ico")
+        smoke(None, installed=hm / "HM Launch.exe", icon=icon)
     first = start(original_exe, "Modrinth App")
     second = start(hm / "HM Launch.exe", "HM Launch")
     for _ in range(45):

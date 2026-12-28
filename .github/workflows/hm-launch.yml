@@ -18,6 +18,10 @@ on:
         description: Exact hm-control commit from the reviewed dry run (required to publish)
         type: string
         required: false
+      test_run_id:
+        description: Optional previous HM Launch dry-run ID for isolated retesting only
+        type: string
+        required: false
 
 permissions: {}
 concurrency:
@@ -56,7 +60,7 @@ jobs:
   build:
     needs: discover
     if: >-
-      needs.discover.outputs.status == 'build' &&
+      needs.discover.outputs.status == 'build' && !inputs.test_run_id &&
       (github.event_name == 'workflow_dispatch' ||
       (vars.HM_PUBLISH_ENABLED == 'true' && vars.HM_AUTO_PUBLISH == 'true'))
     runs-on: windows-latest
@@ -122,6 +126,50 @@ jobs:
       - name: Test installation and removal alongside the official app on a disposable runner
         run: python -B scripts/compatibility.py
 
+  retest:
+    needs: discover
+    if: github.event_name == 'workflow_dispatch' && inputs.dry_run && inputs.test_run_id != ''
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: candidate
+        name: Validate source run and commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HM_RUN: ${{ inputs.test_run_id }}
+        run: |
+          if ($env:HM_RUN -notmatch '^[1-9][0-9]{0,18}$') { throw 'Invalid run ID' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:HM_RUN" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $run.head_branch -ne 'hm-control' -or
+              $run.path -ne '.github/workflows/hm-launch.yml' -or $run.event -ne 'workflow_dispatch' -or
+              $run.status -ne 'completed' -or $run.head_sha -notmatch '^[a-f0-9]{40}$') {
+            throw 'Unexpected source run'
+          }
+          "commit=$($run.head_sha)" >> $env:GITHUB_OUTPUT
+          "artifact=hm-launch-$env:HM_RUN-$($run.run_attempt)" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.test_run_id }}
+          name: ${{ steps.candidate.outputs.artifact }}
+          path: artifacts
+          digest-mismatch: error
+      - name: Retest verified candidate on a fresh Windows runner
+        env:
+          HM_CANDIDATE_SHA: ${{ steps.candidate.outputs.commit }}
+        run: python -B scripts/compatibility.py
+
   publish:
     needs: [discover, build, compatibility]
     if: >-
@@ -159,7 +207,7 @@ jobs:
         run: python -B scripts/release.py publish
 
   failure:
-    needs: [discover, build, compatibility, publish]
+    needs: [discover, build, compatibility, retest, publish]
     if: failure()
     runs-on: ubuntu-latest
     permissions: {}

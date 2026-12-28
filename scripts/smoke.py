@@ -2,6 +2,7 @@
 import ctypes
 import os
 import re
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -44,11 +45,11 @@ def verify_network(log):
     print("Observed WebView2 hosts:", sorted(h for h in hosts if h))
 
 
-def run(source):
+def run(source, installed=None, icon=None):
     require(sys.platform == "win32", "Windows required")
     require(not ctypes.windll.user32.FindWindowW("eu.hmlabs.hmlaunch-sic", "eu.hmlabs.hmlaunch-siw"),
             "HM Launch already running, refusing to reuse its profile")
-    exe = (source / TARGET / "HM Launch.exe").resolve(strict=True)
+    exe = (installed or source / TARGET / "HM Launch.exe").resolve(strict=True)
     root = Path(tempfile.mkdtemp(prefix="hm-launch-smoke-"))
     data = root / "data"
     webview = root / "webview"
@@ -58,9 +59,15 @@ def run(source):
     for key in ("THESEUS_CONFIG_DIR", "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", "GH_TOKEN", "GITHUB_TOKEN",
                 "HM_LAUNCH_CURSEFORGE_KEY_FILE"):
         env.pop(key, None)
+    runner = os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"
     env.update(HM_LAUNCH_CONFIG_DIR=str(data), WEBVIEW2_USER_DATA_FOLDER=str(webview),
                WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--log-net-log",
                RUST_LOG="theseus=info,theseus_gui=info")
+    if runner:
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        env["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = f"--remote-debugging-port={port}"
     process = subprocess.Popen([str(exe)], cwd=root, env=env)
     try:
         deadline = time.monotonic() + 90
@@ -73,10 +80,16 @@ def run(source):
         else:
             raise TimeoutError("App window, database or isolated WebView2 unavailable")
         from windows_icons import window_icon
-        ico = (source / "apps/app/icons/hm-launch.ico").read_bytes()
+        ico = icon or (source / "apps/app/icons/hm-launch.ico").read_bytes()
         window_icon(window, ico, 0)
         window_icon(window, ico, 1)
-        time.sleep(8)
+        if runner:
+            trace = root / "requests.json"
+            subprocess.run(["node", str(Path(__file__).with_name("observe-webview.mjs")), str(port), str(trace)],
+                           check=True, timeout=40)
+            verify_network(trace)
+        else:
+            time.sleep(8)
         second = subprocess.Popen([str(exe)], cwd=root, env=env)
         try:
             require(second.wait(timeout=15) == 0 and process.poll() is None, "Single-instance check failed")
@@ -94,6 +107,9 @@ def run(source):
         if process.poll() is None:
             process.kill()
             process.wait()
+    if runner:
+        print("Isolated startup, single instance, clean shutdown and privacy checks passed")
+        return
     for _ in range(30):
         traces = list(webview.rglob("netlog.json"))
         if len(traces) == 1 and traces[0].stat().st_size:
