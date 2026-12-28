@@ -112,8 +112,14 @@ def check_removal(setup, hm, hm_data, original_exe, original_hash, original_key,
     install(setup)
     require(associations() == initial and (hm_data / "app.db").is_file(), "Repair changed data or associations")
     install(hm / "uninstall.exe")
-    require(not (hm / "HM Launch.exe").exists() and not value(winreg.HKEY_CURRENT_USER,
-            UNINSTALL + r"\HM Launch", "UninstallString"), "HM uninstall incomplete")
+    for _ in range(60):
+        executable = (hm / "HM Launch.exe").exists()
+        registration = value(winreg.HKEY_CURRENT_USER, UNINSTALL + r"\HM Launch", "UninstallString")
+        if not executable and not registration:
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError(f"HM uninstall incomplete: executable={executable}, registration={bool(registration)}")
     require(associations() == initial and sha256(original_exe) == original_hash
             and (original_data / "app.db").is_file()
             and value(winreg.HKEY_CURRENT_USER, UNINSTALL + r"\Modrinth App", "UninstallString") == original_key,

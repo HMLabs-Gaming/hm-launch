@@ -76,7 +76,10 @@ def run(source, installed=None, icon=None):
             winreg.SetValueEx(key, exe.name, 0, winreg.REG_SZ, env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"))
         try:
             process = subprocess.Popen([str(exe)], cwd=root, env=env)
-            time.sleep(3)
+            for _ in range(30):
+                if (webview / "EBWebView/Default/Preferences").is_file() or process.poll() is not None:
+                    break
+                time.sleep(1)
         finally:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
                 winreg.DeleteValue(key, exe.name)
@@ -101,6 +104,8 @@ def run(source, installed=None, icon=None):
             command = (
                 "$p = Get-CimInstance Win32_Process -Filter \"Name = 'msedgewebview2.exe'\"; "
                 "Write-Output ('WebView2 process count: ' + $p.Count); "
+                "Write-Output ('Browser arguments visible: ' + [bool]($p.CommandLine -match 'user-data-dir')); "
+                "Write-Output ('Browser belongs to HM Launch: ' + [bool]($p.CommandLine -match 'HM Launch.exe')); "
                 f"Write-Output ('Requested debugging flag present: ' + [bool]($p.CommandLine -match 'remote-debugging-port={port}')); "
                 f"Write-Output ('Loopback listener: ' + [bool](Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue))"
             )
