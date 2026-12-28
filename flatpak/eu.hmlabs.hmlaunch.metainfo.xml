@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>eu.hmlabs.hmlaunch</id>
+  <name>HM Launch</name>
+  <summary>Manage and launch Minecraft Java Edition instances</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="eu.hmlabs"><name>HMLabs</name></developer>
+  <description>
+    <p>HM Launch is an independent fork of the Modrinth App for Minecraft Java Edition.</p>
+    <p>Browse mods and modpacks, create separate instances for different game versions and manage installed content.</p>
+    <p>Playing Minecraft requires a Microsoft account with a Minecraft Java Edition license.</p>
+  </description>
+  <launchable type="desktop-id">eu.hmlabs.hmlaunch.desktop</launchable>
+  <url type="homepage">https://hmlabs.eu/launch/</url>
+  <url type="bugtracker">https://github.com/HMLabs-Gaming/hm-launch/issues</url>
+  <url type="vcs-browser">https://github.com/HMLabs-Gaming/hm-launch</url>
+  <categories><category>Game</category></categories>
+  <provides><binary>hm-launch</binary></provides>
+</component>

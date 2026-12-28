@@ -40,10 +40,11 @@ try {
     cargo fmt --all --check
     cargo metadata --format-version 1 --locked --no-deps | Out-Null
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+    $arch = if ($Target -eq "aarch64-pc-windows-msvc") { "arm64" } else { "x64" }
     $msvc = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $msvc -or -not (Get-Item "$msvc/VC/Tools/MSVC/*/bin/Hostx64/x64/cl.exe") -or
-        -not (Get-Item "${env:ProgramFiles(x86)}/Windows Kits/10/Lib/*/um/x64/kernel32.lib")) {
-        throw 'Missing Windows x64 compiler or SDK'
+    if (-not $msvc -or -not (Get-Item "$msvc/VC/Tools/MSVC/*/bin/Hostx64/$arch/cl.exe") -or
+        -not (Get-Item "${env:ProgramFiles(x86)}/Windows Kits/10/Lib/*/um/$arch/kernel32.lib")) {
+        throw 'Missing Windows $arch compiler or SDK'
     }
     java -version
     corepack enable

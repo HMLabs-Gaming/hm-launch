@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=HM Launch
+Comment=Manage and launch Minecraft Java Edition instances
+Exec=hm-launch
+Icon=eu.hmlabs.hmlaunch
+Terminal=false
+Categories=Game;
+Keywords=Minecraft;Mods;Modpacks;
