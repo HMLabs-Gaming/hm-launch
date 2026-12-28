@@ -1,10 +1,10 @@
 # HM Launch
 
-**Your Minecraft. Your launcher.**
+**Your Minecraft Java instances, modpacks and screenshots in one place.**
 
 HM Launch is a free, open-source Minecraft: Java Edition launcher for Windows, based on the Modrinth App. It brings the familiar Modrinth experience to a cleaner, customizable launcher without in-app ads or optional analytics.
 
-[Download for Windows](https://github.com/HMLabs-Gaming/hm-launch/releases/latest) | [All releases](https://github.com/HMLabs-Gaming/hm-launch/releases) | [HMLabs](https://hmlabs.eu/)
+[Download for Windows](https://github.com/HMLabs-Gaming/hm-launch/releases/latest) | [All releases](https://github.com/HMLabs-Gaming/hm-launch/releases) | [Website](https://hmlabs.eu/launch/)
 
 ## Features
 
