@@ -50,6 +50,7 @@ def verify_source(source, tag, sha):
     markers(app / "tauri.conf.json", forbidden=("ModrinthApp", "modrinth://", "updates.json", "sentry.io", "tally.so"))
     markers(app / "capabilities/plugins.json", forbidden=("ads:", "deep-link:", "updater:"))
     markers(app / "src/main.rs", ("State::init(app.config().identifier.clone())",
+            "on_webview_ready(observe_smoke_requests)", "HM_LAUNCH_CI_SMOKE", "webview-hosts.log",
             "set_large_window_icon(hwnd)", "SendMessageW(hwnd, WM_SETICON, kind", "ICON_BIG",
             "tauri_plugin_single_instance::init", "tauri_plugin_http::init", "api::friends::init()"),
             ("api::ads::init", "tauri_plugin_deep_link::init", "analytics::drain_events"))

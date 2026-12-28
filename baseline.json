@@ -13,7 +13,8 @@
     "09-discover-provider-tabs.patch": "c55946db68aa3a46a2949602611de1dbb93fc0fecab9eefee8c2d5ac5e41b322",
     "10-remove-news-and-toggle-hosting.patch": "afbb436ca0d3d7582ad7ba4cae9365a3d53fbeda6718fe07f19138f8524046d4",
     "11-remove-modrinth-plus-promotion.patch": "8ae36c9e423aa92dab6d005c856ebdec0beba202b522b58dbe02a2a76f3f47d2",
-    "12-discord-rich-presence.patch": "7f8fa75a34660e729d17845f9c0f55e8ea900d23c14866ec6d35d0accf56f41e"
+    "12-discord-rich-presence.patch": "7f8fa75a34660e729d17845f9c0f55e8ea900d23c14866ec6d35d0accf56f41e",
+    "13-isolated-webview-request-check.patch": "182e03b981e740f92ed15dd8d51e35a4c69636f4dcf567224ea888a9e5f015d4"
   },
   "files": {
     "apps/app-frontend/index.html": "770d26b3d8902a6e1446636781b0c78ce8320ef026c5c38f99ba4fd6a4185887",
@@ -71,7 +72,7 @@
     "apps/app/src/api/settings.rs": "8b3fa2ed8441bfa1b20d555d77a1ad514597581901a7df26288aea0d111cbf29",
     "apps/app/src/api/shortcuts/mod.rs": "66ce9e08c411efe79ce195d94061eb6320dbade79c0a120936fe9d239539f1d4",
     "apps/app/src/api/utils.rs": "ff6cb234d882197c1a815846b6f26043882b8b0540538b35a8303427039feae5",
-    "apps/app/src/main.rs": "f109ea4187dda2f47dcc35376c380b113923bdef7289c8b8c003c81aab75aa5e",
+    "apps/app/src/main.rs": "b676b234612aebcf093fb823d15c7b2292b9f2a2ad9075be97fe46055f5f2230",
     "apps/app/tauri-release.conf.json": null,
     "apps/app/tauri.conf.json": "895d715bb9607f2d0843f2be74374ae895575a9d0c27c19e7764c16e4bc67566",
     "packages/app-lib/src/api/analytics.rs": "c238ccd6dd9adf06884f93daeb0b5fb0e062010ccaf7a6817489f8feb9b09e3d",

@@ -1,0 +1,73 @@
+diff --git a/apps/app/src/main.rs b/apps/app/src/main.rs
+index d0e0dfb15cd19a4e0302579292bdd17f07293c4a..d223620bcad03895b6168355fd508f325f4f492c 100644
+--- a/apps/app/src/main.rs
++++ b/apps/app/src/main.rs
+@@ -149,6 +149,60 @@ fn set_large_window_icon(
+     Ok(())
+ }
+ 
++#[cfg(target_os = "windows")]
++fn observe_smoke_requests(webview: tauri::Webview) {
++    use std::io::Write;
++    use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL;
++    use webview2_com::{WebResourceRequestedEventHandler, take_pwstr};
++    use windows_core::{PWSTR, w};
++
++    if webview.label() != "main"
++        || env::var("HM_LAUNCH_CI_SMOKE").as_deref() != Ok("1")
++        || env::var("GITHUB_ACTIONS").as_deref() != Ok("true")
++        || env::var("RUNNER_ENVIRONMENT").as_deref() != Ok("github-hosted")
++    {
++        return;
++    }
++    let Some(directory) = env::var_os("HM_LAUNCH_CONFIG_DIR") else {
++        return;
++    };
++    let path = std::path::PathBuf::from(directory).join("webview-hosts.log");
++    let Ok(mut report) = std::fs::File::create_new(path) else {
++        return;
++    };
++    let result = webview.with_webview(move |platform| unsafe {
++        let Ok(core) = platform.controller().CoreWebView2() else {
++            return;
++        };
++        let handler = WebResourceRequestedEventHandler::create(Box::new(
++            move |_, args| {
++                if let Some(args) = args {
++                    let mut uri = PWSTR::null();
++                    args.Request()?.Uri(&mut uri)?;
++                    if let Ok(url) = tauri::Url::parse(&take_pwstr(uri))
++                        && let Some(host) = url.host_str()
++                    {
++                        let _ = writeln!(report, "{host}");
++                    }
++                }
++                Ok(())
++            },
++        ));
++        if core
++            .AddWebResourceRequestedFilter(
++                w!("*"),
++                COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
++            )
++            .is_ok()
++        {
++            let _ = core.add_WebResourceRequested(&handler, &mut 0);
++        }
++    });
++    if let Err(error) = result {
++        tracing::warn!("Failed to inspect WebView2 test traffic: {error}");
++    }
++}
++
+ // if Tauri app is called with arguments, then those arguments will be treated as commands
+ // ie: deep links or filepaths for .mrpacks
+ fn main() {
+@@ -251,6 +305,7 @@ fn main() {
+         // Refresh the hidden window's frame before window-state measures its client area.
+         builder = builder.plugin(
+             tauri::plugin::Builder::<_, ()>::new("window-frame")
++                .on_webview_ready(observe_smoke_requests)
+                 .on_window_ready(|window| {
+                     if window.label() != "main" {
+                         return;

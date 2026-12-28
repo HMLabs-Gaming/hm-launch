@@ -7,12 +7,11 @@ import tempfile
 import time
 import urllib.request
 import winreg
-import zipfile
 from pathlib import Path
 
 from prepare import require
 from release import FORK, sha256, verify_assets
-from smoke import main_window, run as smoke
+from smoke import main_window
 
 OFFICIAL = "https://github.com/modrinth/code/releases/download/v0.25.1/Modrinth.App_0.25.1_x64-setup.exe"
 OFFICIAL_HASH = "40314cfb14dc39217ced85c0bb8b4fc0f96503365907c4a21b4cf84e203482c5"
@@ -97,15 +96,7 @@ def run():
     print("Concurrent windows, databases and profile locations verified", flush=True)
     close(*second)
     close(*first)
-    if os.getenv("HM_CANDIDATE_SHA"):
-        with zipfile.ZipFile(Path("artifacts", names[1])) as source:
-            icon = source.read("source/apps/app/icons/hm-launch.ico")
-        try:
-            smoke(None, installed=hm / "HM Launch.exe", icon=icon)
-        finally:
-            check_removal(setup, hm, hm_data, original_exe, original_hash, original_key, original_data, initial)
-    else:
-        check_removal(setup, hm, hm_data, original_exe, original_hash, original_key, original_data, initial)
+    check_removal(setup, hm, hm_data, original_exe, original_hash, original_key, original_data, initial)
 
 
 def check_removal(setup, hm, hm_data, original_exe, original_hash, original_key, original_data, initial):
