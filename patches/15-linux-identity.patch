@@ -1,0 +1,38 @@
+diff --git a/apps/app/src/api/shortcuts/linux.rs b/apps/app/src/api/shortcuts/linux.rs
+index 4c3ffc8c52b5281ced1346ec11ab6c0ccbf346d6..70dacb831b5f55495905d0268ff97aafb6f9ac72 100644
+--- a/apps/app/src/api/shortcuts/linux.rs
++++ b/apps/app/src/api/shortcuts/linux.rs
+@@ -17,7 +17,7 @@ pub(super) async fn create_shortcut(
+ 			Type=Application\n\
+ 			Name={}\n\
+ 			Exec={} {}\n\
+-			Icon=ModrinthApp\n\
++			Icon=hm-launch\n\
+ 			Terminal=false\n\
+ 			Categories=Game;\n",
+             escape_desktop_entry_value(&format!("Launch {profile_name}")),
+diff --git a/apps/app/tauri.linux.conf.json b/apps/app/tauri.linux.conf.json
+index 5b2e9ec68b924b5a26d7f253241a53e0d66e595b..11f25b72ad6c5ad91eaf7297ab7f7679d253da77 100644
+--- a/apps/app/tauri.linux.conf.json
++++ b/apps/app/tauri.linux.conf.json
+@@ -1,3 +1,19 @@
+ {
+-	"mainBinaryName": "ModrinthApp"
++	"mainBinaryName": "hm-launch",
++	"build": {
++		"features": []
++	},
++	"bundle": {
++		"targets": [
++			"appimage",
++			"deb",
++			"rpm"
++		],
++		"icon": [
++			"../../apps/app-frontend/public/hm-launch.png"
++		]
++	},
++	"plugins": {
++		"updater": null
++	}
+ }

@@ -15,7 +15,8 @@
     "11-remove-modrinth-plus-promotion.patch": "8ae36c9e423aa92dab6d005c856ebdec0beba202b522b58dbe02a2a76f3f47d2",
     "12-discord-rich-presence.patch": "7f8fa75a34660e729d17845f9c0f55e8ea900d23c14866ec6d35d0accf56f41e",
     "13-isolated-webview-request-check.patch": "182e03b981e740f92ed15dd8d51e35a4c69636f4dcf567224ea888a9e5f015d4",
-    "14-hm-launch-signed-updates.patch": "c9566a281afc1fb5523b7d9a8843f9789b861afbf2a588909d77abebbc24080c"
+    "14-hm-launch-signed-updates.patch": "c9566a281afc1fb5523b7d9a8843f9789b861afbf2a588909d77abebbc24080c",
+    "15-linux-identity.patch": "3c246af1b14b8716cc8ca117e7e302ce32da4707927b06c37bff032bb98e35d0"
   },
   "files": {
     "apps/app-frontend/index.html": "770d26b3d8902a6e1446636781b0c78ce8320ef026c5c38f99ba4fd6a4185887",
@@ -93,7 +94,9 @@
     "packages/ui/src/components/flows/creation-flow-modal/creation-flow-context.ts": "9d74169de62c3ef5ca6259782097a52349aaa4475b11eb6222693bdc1d37d31c",
     "packages/ui/src/components/flows/creation-flow-modal/index.vue": "14c6f35bf177afe2b9e16e5e4f5f404463b6919d638c0c48c94d48c15ee7262c",
     "packages/ui/src/layouts/shared/user-profile/layout.vue": "a16de70a1a98f0f224ffc9d49cc91cff0f03ddabe0392c2f6ab4668360e21570",
-    "packages/ui/src/layouts/wrapped/hosting/manage/root.vue": "9499effc3580d089f66d784757b0904e09ebf41849757f97b655dab4cc6702d0"
+    "packages/ui/src/layouts/wrapped/hosting/manage/root.vue": "9499effc3580d089f66d784757b0904e09ebf41849757f97b655dab4cc6702d0",
+    "apps/app/tauri.linux.conf.json": "27a1e8e3b80dc79e3d8845dca7a7772bf1a0b565a258de150b9cb1f100d9db1a",
+    "apps/app/src/api/shortcuts/linux.rs": "5dcd19e7bb7773b1afaab3fb52fd4704148b555b01d08f413ca3374303e51f75"
   },
   "locks": {
     "Cargo.lock": "b4fb39ea37c5348d6a14fdf128a7a46d76e445e64eaf7ac9ffa6e7c53d33d679",

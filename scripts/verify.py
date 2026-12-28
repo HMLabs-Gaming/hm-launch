@@ -103,9 +103,11 @@ def verify_source(source, tag, sha):
         require(not (source / path).exists(), f"Unexpected {path}")
 
 
-def verify_output(source, tag):
-    output = source / TARGET
-    nsi = output / "nsis/x64/installer.nsi"
+def verify_output(source, tag, target=TARGET):
+    output = source / target
+    arm = "aarch64" in str(target)
+    arch = "arm64" if arm else "x64"
+    nsi = output / f"nsis/{arch}/installer.nsi"
     markers(nsi, ('!define PRODUCTNAME "HM Launch"', '!define MAINBINARYNAME "HM Launch"',
                   '!define MANUFACTURER "HMLabs"', '!define INSTALLMODE "currentUser"',
                   '!define BUNDLEID "eu.hmlabs.hmlaunch"', f'!define VERSION "{tag[1:]}"',
@@ -115,9 +117,9 @@ def verify_output(source, tag):
             ("modrinth://", "ModrinthApp", "Modrinth App", ".mrpack", "APP_ASSOCIATE",
              "APP_UNASSOCIATE", "URL Protocol", r"Software\Classes", "hooks.nsi", "updates.json"))
     require(not re.search(r"(?im)^\s*!(?:macro|define)\s+NSIS_HOOK_", text(nsi)), "Custom installer hook")
-    installer = output / "bundle/nsis" / f"HM Launch_{tag[1:]}_x64-setup.exe"
+    installer = output / "bundle/nsis" / f"HM Launch_{tag[1:]}_{arch}-setup.exe"
     require(list(installer.parent.glob("*.exe")) == [installer], "Unexpected installer count")
-    for file, machine in ((output / "HM Launch.exe", 0x8664), (installer, 0x14c)):
+    for file, machine in ((output / "HM Launch.exe", 0xaa64 if arm else 0x8664), (installer, 0x14c)):
         with file.open("rb") as stream:
             require(stream.read(2) == b"MZ", "Missing PE header")
             stream.seek(60)
@@ -161,7 +163,8 @@ if __name__ == "__main__":
     parser.add_argument("tag")
     parser.add_argument("sha")
     parser.add_argument("--output", action="store_true")
+    parser.add_argument("--target", choices=["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"], default="x86_64-pc-windows-msvc")
     args = parser.parse_args()
     verify_source(args.source, args.tag, args.sha)
     if args.output:
-        verify_output(args.source, args.tag)
+        verify_output(args.source, args.tag, Path("target") / args.target / "release")

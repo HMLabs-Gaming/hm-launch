@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$Source,
     [Parameter(Mandatory)][string]$Tag,
-    [Parameter(Mandatory)][string]$Sha
+    [Parameter(Mandatory)][string]$Sha,
+    [string]$Target = "x86_64-pc-windows-msvc"
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -33,7 +34,7 @@ try {
     $pin = (Get-Content rust-toolchain.toml | Select-String '^channel = "([0-9]+\.[0-9]+\.[0-9]+)"$')
     if ($pin.Count -ne 1) { throw 'Expected an exact Rust toolchain pin' }
     $rust = $pin.Matches[0].Groups[1].Value
-    rustup toolchain install $rust --profile default --target x86_64-pc-windows-msvc
+    rustup toolchain install $rust --profile default --target $Target
     $env:RUSTUP_TOOLCHAIN = $rust
     rustc --version
     cargo fmt --all --check
@@ -53,10 +54,12 @@ try {
     corepack pnpm install --frozen-lockfile --ignore-scripts
     node "$PSScriptRoot/test-appearance.mjs" $sourcePath
     node "$PSScriptRoot/test-provider.mjs" $sourcePath
-    cargo test --locked --release --target x86_64-pc-windows-msvc -p theseus --lib --features tauri curseforge
-    corepack pnpm --filter=@modrinth/app run tauri build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
+    if ($Target -eq "x86_64-pc-windows-msvc") {
+        cargo test --locked --release --target $Target -p theseus --lib --features tauri curseforge
+    }
+    corepack pnpm --filter=@modrinth/app run tauri build --target $Target --bundles nsis -- --locked
     git diff --exit-code
-    & python -B "$PSScriptRoot/verify.py" $sourcePath $Tag $Sha --output
+    & python -B "$PSScriptRoot/verify.py" $sourcePath $Tag $Sha --output --target $Target
 } finally {
     Pop-Location
 }
