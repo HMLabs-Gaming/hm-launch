@@ -30,6 +30,7 @@ def stage():
     require(version == "pnpm@12.11.2", "Unexpected pnpm pin")
     tools = root / "tools"
     tools.mkdir()
+    os.environ["XDG_CACHE_HOME"] = str(root / "cache")
     os.environ["COREPACK_HOME"] = str(tools / "cache")
     os.environ["COREPACK_ENABLE_DOWNLOAD_PROMPT"] = "0"
     run("npm", "install", "--prefix", tools, "--ignore-scripts", "--no-audit", "corepack@0.37.0")

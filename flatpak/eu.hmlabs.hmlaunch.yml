@@ -32,6 +32,7 @@ modules:
     build-commands:
       - |
         set -eu
+        export XDG_CACHE_HOME="$PWD/cache"
         export COREPACK_HOME="$PWD/tools/cache" COREPACK_ENABLE_NETWORK=0 GRADLE_USER_HOME="$PWD/gradle"
         mkdir -p "$PWD/tools/bin"
         ./tools/node_modules/.bin/corepack enable --install-directory "$PWD/tools/bin"
