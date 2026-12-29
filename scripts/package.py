@@ -26,6 +26,8 @@ def archive(source, destination):
             for path in sorted((ROOT / directory).glob("*")):
                 if path.is_file() and path.suffix in (".py", ".ps1", ".patch", ".yml", ".mjs", ".md", ".xml", ".desktop", ".yaml"):
                     bundle.write(path, "control/" + path.relative_to(ROOT).as_posix())
+        bundle.write(ROOT / "flatpak/screenshots/home.png", "control/flatpak/screenshots/home.png")
+        bundle.write(ROOT / "flatpak/eu.hmlabs.hmlaunch.png", "control/flatpak/eu.hmlabs.hmlaunch.png")
         for name in ("README.md", "baseline.json", ".gitattributes", "updater.pub", "signer/package.json", "signer/package-lock.json"):
             bundle.write(ROOT / name, "control/" + name)
     with zipfile.ZipFile(destination) as bundle:

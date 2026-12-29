@@ -157,7 +157,7 @@ def verify_output(source, tag, target=TARGET):
                      "cube-light.webp", "modrinth-social-icon", "x-api-key"):
             require(item not in data, f"Unexpected {item} in {path}")
     require(not required, f"Missing bundled integrations or survey guard: {required}")
-    print("Verified NSIS install/uninstall, x64 payload, UI identity, integrations and privacy")
+    print(f"Verified NSIS install/uninstall, {arch} payload, UI identity, integrations and privacy")
     return installer
 
 

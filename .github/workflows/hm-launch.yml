@@ -168,6 +168,75 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  flatpak:
+    needs: discover
+    if: >-
+      needs.discover.outputs.status == 'build' && !inputs.test_run_id &&
+      (github.event_name == 'workflow_dispatch' ||
+      (vars.HM_PUBLISH_ENABLED == 'true' && vars.HM_AUTO_PUBLISH == 'true'))
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+      SQLX_OFFLINE: 'true'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python -B scripts/prepare.py upstream ${{ env.HM_TAG }} ${{ env.HM_SHA }} --fetch
+      - run: python -B scripts/verify.py upstream ${{ env.HM_TAG }} ${{ env.HM_SHA }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: upstream/.nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Flatpak SDKs on this disposable runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder xvfb xauth dbus-x11 imagemagick xdotool
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Sdk//51 org.gnome.Platform//51 \
+            org.freedesktop.Sdk.Extension.{node24,openjdk17,rust-stable}//26.08
+          df -h .
+      - name: Fetch locked dependencies for the offline build
+        run: python -B scripts/flatpak.py
+      - name: Build without network access
+        run: |
+          flatpak-builder --user --disable-rofiles-fuse --disable-download --repo=repo build flatpak/eu.hmlabs.hmlaunch.yml
+          flatpak build-bundle repo hm-launch-${{ matrix.arch }}.flatpak eu.hmlabs.hmlaunch
+      - name: Test the packaged app in a fresh Flatpak profile
+        run: |
+          flatpak install --user --noninteractive -y --bundle hm-launch-${{ matrix.arch }}.flatpak
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' python -B scripts/flatpak_smoke.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: flatpak-${{ matrix.arch }}
+          path: |
+            *.flatpak
+            screenshot.png
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
   compatibility:
     needs: [discover, build]
     runs-on: windows-latest

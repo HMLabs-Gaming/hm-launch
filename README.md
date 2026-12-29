@@ -31,6 +31,8 @@ Choose **x64** for Intel and AMD PCs or **ARM64** for 64-bit ARM devices.
 
 The installer is not Authenticode-signed, so Windows SmartScreen may display a warning. Release assets include SHA-256 checksums, the corresponding source code, and a Tauri update signature for in-app updates.
 
+A [Flatpak preview](https://github.com/HMLabs-Gaming/hm-launch/actions/runs/52422445998) has been tested on x64 and ARM64. The preview is a short-lived CI artifact. Flathub distribution is pending a public-source manifest and review.
+
 ## Development
 
 HM Launch follows stable releases of the Modrinth App and applies a maintained set of changes. GitHub Actions builds and tests each update before publication. Source archives and build instructions accompany releases.
