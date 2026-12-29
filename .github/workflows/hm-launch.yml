@@ -49,7 +49,7 @@ jobs:
       - name: Install Flatpak SDKs on this disposable runner
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          sudo apt-get install -y flatpak flatpak-builder xvfb xauth dbus-x11 imagemagick xdotool
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user -y --noninteractive flathub org.gnome.Sdk//51 org.gnome.Platform//51 \
             org.freedesktop.Sdk.Extension.{node24,openjdk17,rust-stable}//26.08
@@ -60,10 +60,16 @@ jobs:
         run: |
           flatpak-builder --user --disable-rofiles-fuse --disable-download --repo=repo build flatpak/eu.hmlabs.hmlaunch.yml
           flatpak build-bundle repo hm-launch-${{ matrix.arch }}.flatpak eu.hmlabs.hmlaunch
+      - name: Test the packaged app in a fresh Flatpak profile
+        run: |
+          flatpak install --user --noninteractive -y --bundle hm-launch-${{ matrix.arch }}.flatpak
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1600x1000x24' python -B scripts/flatpak_smoke.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: flatpak-${{ matrix.arch }}
-          path: '*.flatpak'
+          path: |
+            *.flatpak
+            screenshot.png
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
