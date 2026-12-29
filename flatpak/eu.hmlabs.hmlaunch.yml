@@ -1,0 +1,47 @@
+app-id: eu.hmlabs.hmlaunch
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node24
+  - org.freedesktop.Sdk.Extension.openjdk17
+command: hm-launch
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --filesystem=xdg-download:ro
+  - --filesystem=xdg-run/discord-ipc-0
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node24/bin:/usr/lib/sdk/openjdk17/bin
+  env:
+    JAVA_HOME: /usr/lib/sdk/openjdk17
+    CARGO_NET_OFFLINE: 'true'
+    SQLX_OFFLINE: 'true'
+    TURBO_TELEMETRY_DISABLED: '1'
+    CARGO_PROFILE_RELEASE_LTO: thin
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    CI: 'true'
+modules:
+  - name: hm-launch
+    buildsystem: simple
+    build-commands:
+      - export PATH="$PWD/tools/node_modules/.bin:$PATH" GRADLE_USER_HOME="$PWD/gradle"
+      - cd source
+      - pnpm install --offline --frozen-lockfile --ignore-scripts --store-dir=../store
+      - pnpm --filter=@modrinth/app run tauri build --no-bundle -- --locked
+      - install -Dm755 target/release/hm-launch /app/bin/hm-launch
+      - install -Dm644 apps/app-frontend/public/hm-launch.png /app/share/icons/hicolor/512x512/apps/eu.hmlabs.hmlaunch.png
+      - install -Dm644 ../eu.hmlabs.hmlaunch.desktop -t /app/share/applications
+      - install -Dm644 ../eu.hmlabs.hmlaunch.metainfo.xml -t /app/share/metainfo
+    sources:
+      - type: dir
+        path: input
+      - type: file
+        path: eu.hmlabs.hmlaunch.desktop
+      - type: file
+        path: eu.hmlabs.hmlaunch.metainfo.xml
