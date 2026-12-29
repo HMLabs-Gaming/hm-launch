@@ -84,4 +84,10 @@ The baseline manifest pins patch digests, the exact base SHA and all 76 changed 
 
 ## Signed updates
 
-The bootstrap tag is v0.25.1-hm.2. Subsequent upstream versions use vX.Y.Z-hm.1. The app checks the GitHub latest.json endpoint on startup and hourly. The user chooses when to install. The signing job uses the locked Tauri CLI and the repository secret HM_TAURI_SIGNING_KEY. The publishing job independently verifies the signature, version, URL and public key. Keep updater.pub and signer/ with the control files. Only the public key belongs in the source archive. A new signing key requires a planned migration for existing clients.
+The multi-platform bootstrap tag is v0.25.1-hm.3. Subsequent upstream versions use vX.Y.Z-hm.1. The Windows app checks the GitHub latest.json endpoint on startup and hourly. The user chooses when to install. The signing job uses the locked Tauri CLI and the repository secret HM_TAURI_SIGNING_KEY. The publishing job independently verifies the signature, version, URL and public key. Keep updater.pub and signer/ with the control files. Only the public key belongs in the source archive. A new signing key requires a planned migration for existing clients.
+
+## Platform builds
+
+The release requires all three additional matrix jobs. Linux builds run on native x86_64 and aarch64 Ubuntu runners. Each produces an AppImage, DEB and RPM, validates the formats and runs the extracted DEB in an isolated graphical session. Windows ARM64 is cross-compiled on an x64 Windows runner with MSVC. Only Windows publishes signed in-app updates. The signing job receives only the verified packages and generates the two Windows feed entries. SHA256SUMS.txt covers all eight binaries and the source archive.
+
+The Flatpak metadata is preliminary. A Flathub submission requires a separate offline source build, public screenshots, a content rating and review.

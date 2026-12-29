@@ -2,9 +2,9 @@
 
 **Your Minecraft Java instances, modpacks and screenshots in one place.**
 
-HM Launch is a free, open-source Minecraft: Java Edition launcher for Windows, based on the Modrinth App. It brings the familiar Modrinth experience to a cleaner, customizable launcher without in-app ads or optional analytics.
+HM Launch is a free, open-source Minecraft: Java Edition launcher for Windows and Linux, based on the Modrinth App. It brings the familiar Modrinth experience to a cleaner, customizable launcher without in-app ads or optional analytics.
 
-[Download for Windows](https://github.com/HMLabs-Gaming/hm-launch/releases/latest) | [All releases](https://github.com/HMLabs-Gaming/hm-launch/releases) | [Website](https://hmlabs.eu/launch/)
+[Download HM Launch](https://github.com/HMLabs-Gaming/hm-launch/releases/latest) | [All releases](https://github.com/HMLabs-Gaming/hm-launch/releases) | [Website](https://hmlabs.eu/launch/)
 
 ## Features
 
@@ -14,16 +14,19 @@ HM Launch is a free, open-source Minecraft: Java Edition launcher for Windows, b
 - **Less clutter:** No in-app advertising, news feed, Modrinth+ promotions, or optional app analytics.
 - **Stay connected:** Manage your skins, screenshots, and friends, with HM Launch Discord Rich Presence.
 - **Independent installation:** Use HM Launch alongside the official Modrinth App without sharing their local profiles or settings.
-- **Stay up to date:** HM Launch checks for signed updates from its own GitHub releases.
+- **Stay up to date:** On Windows, HM Launch checks for signed updates from its own GitHub releases.
 
 CurseForge integration is in development and requires an authorized API key before it can be enabled for public use.
 
 ## Download
 
-HM Launch currently supports **Windows x64**.
+Choose **x64** for Intel and AMD PCs or **ARM64** for 64-bit ARM devices.
 
 1. Open the [latest GitHub release](https://github.com/HMLabs-Gaming/hm-launch/releases/latest).
-2. Download the `-windows-x64-setup.exe` installer and run it.
+2. Select your package.
+   - Windows users can run the matching `-setup.exe`.
+   - Linux users can install the DEB or RPM with their distribution’s package manager. To run the AppImage, make it executable with `chmod +x` first. AppImage requires FUSE.
+   - For Linux updates, download the corresponding package from the latest release.
 3. Sign in with your Minecraft account and start playing.
 
 The installer is not Authenticode-signed, so Windows SmartScreen may display a warning. Release assets include SHA-256 checksums, the corresponding source code, and a Tauri update signature for in-app updates.

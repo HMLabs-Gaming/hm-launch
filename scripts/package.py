@@ -22,9 +22,9 @@ def archive(source, destination):
     subprocess.run(["git", "archive", "--format=zip", "--prefix=source/",
                     f"--output={destination.resolve()}", tree], cwd=source, check=True)
     with zipfile.ZipFile(destination, "a", compression=zipfile.ZIP_DEFLATED) as bundle:
-        for directory in ("scripts", "patches", ".github/workflows"):
+        for directory in ("scripts", "patches", ".github/workflows", "docs", "flatpak"):
             for path in sorted((ROOT / directory).glob("*")):
-                if path.is_file() and path.suffix in (".py", ".ps1", ".patch", ".yml", ".mjs"):
+                if path.is_file() and path.suffix in (".py", ".ps1", ".patch", ".yml", ".mjs", ".md", ".xml", ".desktop", ".yaml"):
                     bundle.write(path, "control/" + path.relative_to(ROOT).as_posix())
         for name in ("README.md", "baseline.json", ".gitattributes", "updater.pub", "signer/package.json", "signer/package-lock.json"):
             bundle.write(ROOT / name, "control/" + name)

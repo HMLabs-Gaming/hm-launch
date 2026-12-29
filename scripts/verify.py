@@ -26,6 +26,10 @@ def markers(path, required=(), forbidden=()):
 def verify_source(source, tag, sha):
     validate(tag, sha)
     app = source / "apps/app"
+    linux = json.loads(text(app / "tauri.linux.conf.json"))
+    require(linux["mainBinaryName"] == "hm-launch" and linux["build"]["features"] == []
+            and linux["plugins"] == {"updater": None}
+            and linux["bundle"]["targets"] == ["appimage", "deb", "rpm"], "Unexpected Linux configuration")
     ui = source / "apps/app-frontend/src"
     lib = source / "packages/app-lib/src"
     markers(lib / "state/discord.rs",

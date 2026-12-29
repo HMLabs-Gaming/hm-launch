@@ -30,7 +30,11 @@ def verify_signature(installer, signature, version):
                             "-rawin", "-in", "data", "-sigfile", "signature"], cwd=path, check=True)
 
 
-def manifest(tag, target, name, signature):
-    return {"version": tag[1:], "platforms": {"windows-x86_64": {
-        "url": f"https://github.com/HMLabs-Gaming/hm-launch/releases/download/{target}/{name}",
-        "signature": signature}}}
+def manifest(tag, target, installers):
+    return {"version": tag[1:], "platforms": {
+        platform: {
+            "url": f"https://github.com/HMLabs-Gaming/hm-launch/releases/download/{target}/{name}",
+            "signature": signature,
+        }
+        for platform, (name, signature) in installers.items()
+    }}

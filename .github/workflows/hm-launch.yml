@@ -1,6 +1,8 @@
-name: HM Launch platform preview
+name: HM Launch
 
 on:
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -8,10 +10,106 @@ on:
         type: boolean
         default: true
         required: true
+      reviewed_sha:
+        description: Exact upstream commit from the reviewed dry run (required to publish)
+        type: string
+        required: false
+      reviewed_control:
+        description: Exact hm-control commit from the reviewed dry run (required to publish)
+        type: string
+        required: false
+      test_run_id:
+        description: Optional previous HM Launch dry-run ID for isolated retesting only
+        type: string
+        required: false
+
 permissions: {}
+concurrency:
+  group: hm-launch-stable-release
+  cancel-in-progress: false
+
 jobs:
-  preview:
-    if: github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-platforms' && inputs.dry_run
+  discover:
+    if: github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.plan.outputs.status }}
+      tag: ${{ steps.plan.outputs.tag }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Test release and patch guards
+        run: python -B scripts/test_pipeline.py
+      - id: plan
+        name: Resolve the newest stable Modrinth App release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HM_DRY_RUN: ${{ inputs.dry_run }}
+          HM_REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          HM_REVIEWED_CONTROL: ${{ inputs.reviewed_control }}
+          HM_PUBLISH_ENABLED: ${{ vars.HM_PUBLISH_ENABLED }}
+          HM_AUTO_PUBLISH: ${{ vars.HM_AUTO_PUBLISH }}
+        run: python -B scripts/release.py plan
+
+  build:
+    needs: discover
+    if: >-
+      needs.discover.outputs.status == 'build' && !inputs.test_run_id &&
+      (github.event_name == 'workflow_dispatch' ||
+      (vars.HM_PUBLISH_ENABLED == 'true' && vars.HM_AUTO_PUBLISH == 'true'))
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+      TURBO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Fetch and patch the exact upstream commit
+        shell: pwsh
+        run: python -B scripts/prepare.py upstream $env:HM_TAG $env:HM_SHA --fetch
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: upstream/.nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build unsigned NSIS and run static checks
+        shell: pwsh
+        run: ./scripts/build.ps1 -Source upstream -Tag $env:HM_TAG -Sha $env:HM_SHA
+      - name: Package verified installer and corresponding source
+        shell: pwsh
+        run: python -B scripts/package.py upstream $env:HM_TAG $env:HM_SHA $env:GITHUB_SHA
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hm-launch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Verify isolated startup and WebView2 network trace before any publication
+        shell: pwsh
+        run: python -B scripts/smoke.py upstream
+
+  platforms:
+    needs: discover
+    if: >-
+      needs.discover.outputs.status == 'build' && !inputs.test_run_id &&
+      (github.event_name == 'workflow_dispatch' ||
+      (vars.HM_PUBLISH_ENABLED == 'true' && vars.HM_AUTO_PUBLISH == 'true'))
     permissions:
       contents: read
     strategy:
@@ -27,8 +125,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
-      HM_TAG: v0.25.1
-      HM_SHA: 40db6f53103793ff08b8b725e09094a7091bba91
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
       SQLX_OFFLINE: 'true'
       CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
       CARGO_PROFILE_RELEASE_LTO: thin
@@ -52,14 +150,15 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libfuse2t64 rpm patchelf libssl-dev libxdo-dev libseccomp-dev libfuse3-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libfuse2t64 rpm patchelf libssl-dev libxdo-dev libseccomp-dev libfuse3-dev xvfb xauth dbus-x11
           python -B scripts/linux.py upstream ${{ matrix.arch }}
+          dbus-run-session -- xvfb-run -a python -B scripts/linux_smoke.py upstream
       - if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/build.ps1 -Source upstream -Tag $env:HM_TAG -Sha $env:HM_SHA -Target aarch64-pc-windows-msvc
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: hm-preview-${{ matrix.arch }}
+          name: hm-platform-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             upstream/target/release/bundle/appimage/*.AppImage
             upstream/target/release/bundle/deb/*.deb
@@ -68,3 +167,164 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+  compatibility:
+    needs: [discover, build]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hm-launch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts
+          digest-mismatch: error
+      - name: Test installation and removal alongside the official app on a disposable runner
+        run: python -B scripts/compatibility.py
+
+  retest:
+    needs: discover
+    if: github.event_name == 'workflow_dispatch' && inputs.dry_run && inputs.test_run_id != ''
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - id: candidate
+        name: Validate source run and commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HM_RUN: ${{ inputs.test_run_id }}
+        run: |
+          if ($env:HM_RUN -notmatch '^[1-9][0-9]{0,18}$') { throw 'Invalid run ID' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:HM_RUN" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $run.head_branch -ne 'hm-control' -or
+              $run.path -ne '.github/workflows/hm-launch.yml' -or $run.event -ne 'workflow_dispatch' -or
+              $run.status -ne 'completed' -or $run.head_sha -notmatch '^[a-f0-9]{40}$') {
+            throw 'Unexpected source run'
+          }
+          "commit=$($run.head_sha)" >> $env:GITHUB_OUTPUT
+          "artifact=hm-launch-$env:HM_RUN-$($run.run_attempt)" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.test_run_id }}
+          name: ${{ steps.candidate.outputs.artifact }}
+          path: artifacts
+          digest-mismatch: error
+      - name: Retest verified candidate on a fresh Windows runner
+        env:
+          HM_CANDIDATE_SHA: ${{ steps.candidate.outputs.commit }}
+        run: python -B scripts/compatibility.py
+
+  sign:
+    needs: [discover, build, compatibility, platforms]
+    if: >-
+      needs.platforms.result == 'success' && needs.build.result == 'success' && needs.compatibility.result == 'success' &&
+      needs.discover.outputs.status == 'build' &&
+      github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control' &&
+      vars.HM_PUBLISH_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.dry_run == false) ||
+      (github.event_name == 'schedule' && vars.HM_AUTO_PUBLISH == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hm-launch-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts
+          digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hm-platform-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: platforms
+          digest-mismatch: error
+      - name: Assemble verified platform packages
+        run: python -B scripts/release.py assemble
+      - name: Install locked Tauri signer without lifecycle scripts
+        run: npm ci --prefix signer --ignore-scripts --no-audit --no-fund
+      - name: Sign the verified installers and generate the update feed
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.HM_TAURI_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: python -B scripts/release.py sign
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: hm-signed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: [discover, build, compatibility, sign]
+    if: >-
+      needs.sign.result == 'success' && needs.compatibility.result == 'success' &&
+      needs.discover.outputs.status == 'build' &&
+      github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control' &&
+      vars.HM_PUBLISH_ENABLED == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.dry_run == false) ||
+      (github.event_name == 'schedule' && vars.HM_AUTO_PUBLISH == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_SHA: ${{ needs.discover.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hm-signed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts
+          digest-mismatch: error
+      - name: Recheck the upstream reference, release state and payload digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HM_PUBLISH_ENABLED: ${{ vars.HM_PUBLISH_ENABLED }}
+          HM_AUTO_PUBLISH: ${{ vars.HM_AUTO_PUBLISH }}
+          HM_DRY_RUN: ${{ inputs.dry_run }}
+          HM_REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          HM_REVIEWED_CONTROL: ${{ inputs.reviewed_control }}
+        run: python -B scripts/release.py publish
+
+  failure:
+    needs: [discover, build, compatibility, platforms, retest, sign, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Report blocked release
+        run: |
+          echo "::error::HM Launch release blocked. Review the failing job before retrying."
+          echo "HM Launch release blocked. Check the failed job and any private draft." >> "$GITHUB_STEP_SUMMARY"
