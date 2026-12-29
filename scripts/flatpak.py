@@ -46,10 +46,11 @@ def stage():
         run("cargo", "vendor", "--locked", "--versioned-dirs", "vendor", stdout=out)
     gradle = root / "gradle"
     os.environ["GRADLE_USER_HOME"] = str(gradle)
-    java = Path("packages/app-lib/java")
-    run("./gradlew", "build", "--no-daemon", cwd=java)
-    shutil.rmtree(java / "build")
-    shutil.rmtree(java / ".gradle")
+    for folder, task in (("app-lib/java", "build"), ("modrinth-sandbox/agent", "shadowJar")):
+        java = Path("packages") / folder
+        run("./gradlew", task, "--no-daemon", cwd=java)
+        shutil.rmtree(java / "build")
+        shutil.rmtree(java / ".gradle")
     (gradle / "init.gradle").write_text("gradle.startParameter.offline = true\n")
     for path in gradle.rglob("*.lock"):
         path.unlink()
