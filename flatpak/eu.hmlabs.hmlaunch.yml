@@ -30,12 +30,15 @@ modules:
   - name: hm-launch
     buildsystem: simple
     build-commands:
-      - export PATH="$PWD/tools/node_modules/.bin:$PATH" GRADLE_USER_HOME="$PWD/gradle"
+      - export COREPACK_HOME="$PWD/tools/cache" COREPACK_ENABLE_NETWORK=0 GRADLE_USER_HOME="$PWD/gradle"
+      - mkdir -p "$PWD/tools/bin"
+      - ./tools/node_modules/.bin/corepack enable --install-directory "$PWD/tools/bin"
+      - export PATH="$PWD/tools/bin:$PATH"
       - cd source
       - pnpm install --offline --frozen-lockfile --ignore-scripts --store-dir=../store
       - pnpm --filter=@modrinth/app run tauri build --no-bundle -- --locked
       - install -Dm755 target/release/hm-launch /app/bin/hm-launch
-      - install -Dm644 apps/app-frontend/public/hm-launch.png /app/share/icons/hicolor/512x512/apps/eu.hmlabs.hmlaunch.png
+      - install -Dm644 apps/app-frontend/public/hm-launch.png /app/share/icons/hicolor/1024x1024/apps/eu.hmlabs.hmlaunch.png
       - install -Dm644 ../eu.hmlabs.hmlaunch.desktop -t /app/share/applications
       - install -Dm644 ../eu.hmlabs.hmlaunch.metainfo.xml -t /app/share/metainfo
     sources:

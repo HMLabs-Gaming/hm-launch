@@ -117,6 +117,21 @@ class Pipeline(unittest.TestCase):
             self.assertEqual([call.args for call in upload.call_args_list], [(13, path / name) for name in names])
             self.assertEqual(api.call_args.args[1:], ("PATCH", {"draft": False, "make_latest": "true"}))
 
+    def test_platform_update_feed(self):
+        tag = BASE["tag"]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            files = release.platform_files(tag)
+            self.assertEqual(len(files), 7)
+            for platform, name in release.installers(tag).items():
+                (path / (name + ".sig")).write_text(platform)
+            feed = release.update_feed(path, tag)
+            self.assertEqual(set(feed["platforms"]), {"windows-x86_64", "windows-aarch64"})
+            for arch, suffix in (("x86_64", "x64"), ("aarch64", "arm64")):
+                entry = feed["platforms"]["windows-" + arch]
+                self.assertTrue(entry["url"].endswith("-windows-" + suffix + "-setup.exe"))
+                self.assertEqual(entry["signature"], "windows-" + arch)
+
     def test_tampering_blocks_publish(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)

@@ -16,5 +16,10 @@
   <url type="bugtracker">https://github.com/HMLabs-Gaming/hm-launch/issues</url>
   <url type="vcs-browser">https://github.com/HMLabs-Gaming/hm-launch</url>
   <categories><category>Game</category></categories>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-info">moderate</content_attribute>
+    <content_attribute id="money-purchasing">intense</content_attribute>
+  </content_rating>
   <provides><binary>hm-launch</binary></provides>
 </component>

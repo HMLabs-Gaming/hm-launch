@@ -1,6 +1,7 @@
 """Prepare a local, architecture-specific source tree for an offline Flatpak preview."""
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -19,10 +20,21 @@ def stage():
     os.chdir("upstream")
     run("git", "checkout-index", "--all", f"--prefix={source}/")
     os.chdir(source)
+    urls = []
+    for line in Path("packages/app-lib/.env.prod").read_text().splitlines():
+        if re.fullmatch(r"[A-Z0-9_]+=(?:https|wss)://[a-z0-9.-]+\.modrinth\.com/(?:v[23]/)?|MODRINTH_URL=https://modrinth\.com/", line):
+            urls.append(line)
+    require(len(urls) == 8, "Unexpected public endpoints")
+    Path("packages/app-lib/.env").write_text("\n".join(urls) + "\n")
     version = json.loads(Path("package.json").read_text())["packageManager"]
     require(version == "pnpm@12.11.2", "Unexpected pnpm pin")
-    run("npm", "install", "--prefix", root / "tools", "--ignore-scripts", "--no-audit", version)
-    run(root / "tools/node_modules/.bin/pnpm", "install", "--frozen-lockfile",
+    tools = root / "tools"
+    tools.mkdir()
+    os.environ["COREPACK_HOME"] = str(tools / "cache")
+    os.environ["COREPACK_ENABLE_DOWNLOAD_PROMPT"] = "0"
+    run("npm", "install", "--prefix", tools, "--ignore-scripts", "--no-audit", "corepack@0.37.0")
+    run(tools / "node_modules/.bin/corepack", "install", "--global", version)
+    run("corepack", "pnpm", "install", "--frozen-lockfile",
         "--ignore-scripts", "--store-dir", root / "store")
     for folder in Path(".").rglob("node_modules"):
         if folder.is_dir() and not folder.is_symlink():
