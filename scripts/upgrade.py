@@ -25,7 +25,8 @@ def click_install(window):
     command = """
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-    $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]$env:HM_WINDOW)
+    $handle = [IntPtr]::new([long]$env:HM_WINDOW)
+    $root = [Windows.Automation.AutomationElement]::FromHandle($handle)
     $condition = [Windows.Automation.PropertyCondition]::new(
         [Windows.Automation.AutomationElement]::NameProperty, 'Install and restart')
     for ($i = 0; $i -lt 60; $i++) {
