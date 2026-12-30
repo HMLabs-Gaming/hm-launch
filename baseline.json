@@ -18,7 +18,7 @@
     "14-hm-launch-signed-updates.patch": "c9566a281afc1fb5523b7d9a8843f9789b861afbf2a588909d77abebbc24080c",
     "15-linux-identity.patch": "3c246af1b14b8716cc8ca117e7e302ce32da4707927b06c37bff032bb98e35d0",
     "16-panel-management.patch": "926a88443f42a5004d265a7fce597ee865befbd206a9e572e5f5afb12445c05e",
-    "17-runtime-updater-version.patch": "1db04f3e37dbc5583cc2e345561026168520edc1f72f3918dd205ae6ed6639a1"
+    "17-runtime-updater-version.patch": "a48f7bfb025073505870a730c0d08651bdde8f90e07f148f7531a08f76e930ab"
   },
   "files": {
     "apps/app-frontend/index.html": "770d26b3d8902a6e1446636781b0c78ce8320ef026c5c38f99ba4fd6a4185887",
@@ -77,7 +77,7 @@
     "apps/app/src/api/settings.rs": "8b3fa2ed8441bfa1b20d555d77a1ad514597581901a7df26288aea0d111cbf29",
     "apps/app/src/api/shortcuts/mod.rs": "66ce9e08c411efe79ce195d94061eb6320dbade79c0a120936fe9d239539f1d4",
     "apps/app/src/api/utils.rs": "ff6cb234d882197c1a815846b6f26043882b8b0540538b35a8303427039feae5",
-    "apps/app/src/main.rs": "249d4b401a81004fb01b9429ea5bd5e532d171749d75414331d0f5a6941aa4ea",
+    "apps/app/src/main.rs": "e7d1725d164ce26fe71099548ff53ceeb8e3c5c7a93977706b92ccc923fae053",
     "apps/app/tauri-release.conf.json": null,
     "apps/app/tauri.conf.json": "1eb3aab716724c11cb0a4aa2013569a12c2820403fe1ec5c91f9465ebb17141c",
     "packages/app-lib/src/api/analytics.rs": "c238ccd6dd9adf06884f93daeb0b5fb0e062010ccaf7a6817489f8feb9b09e3d",
