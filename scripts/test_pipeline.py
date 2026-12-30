@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import release
-from prepare import BASE, validate
+from prepare import BASE, validate, with_release_label
 from verify import markers
 
 
@@ -27,10 +27,18 @@ class Pipeline(unittest.TestCase):
 
     def test_windows_revision(self):
         tag = BASE["tag"]
-        self.assertEqual(release.release_tag(tag), "v0.25.1-hm.4")
-        self.assertEqual(release.windows_version(tag), "0.25.2-hm.4")
+        self.assertEqual(release.release_tag(tag), "v0.25.1-hm.5")
+        self.assertEqual(release.windows_version(tag), "0.25.2-hm.5")
         self.assertEqual(release.windows_version("v0.25.2"), "0.25.2")
-        self.assertEqual(release.decision(tag, [entry("v0.25.1-hm.3")], None, True), "skip")
+        self.assertEqual(release.decision(tag, [entry("v0.25.1-hm.4")], None, True), "skip")
+
+    def test_release_label_matches_github(self):
+        source = "const releaseVersion = import.meta.env.VITE_HM_RELEASE_VERSION"
+        for tag in (BASE["tag"], "v0.25.2"):
+            self.assertEqual(with_release_label(source, tag),
+                             f'const releaseVersion = "{release.release_tag(tag)[1:]}"')
+        with self.assertRaises(ValueError):
+            with_release_label(source + source, BASE["tag"])
 
     def test_duplicate_and_first_approval(self):
         tag = BASE["tag"]

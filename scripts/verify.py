@@ -5,7 +5,7 @@ import re
 import struct
 from pathlib import Path
 
-from prepare import BASE, digest, require, validate, windows_version
+from prepare import BASE, digest, release_tag, require, validate, windows_version
 from icons import verify as verify_icons
 
 TARGET = Path("target/x86_64-pc-windows-msvc/release")
@@ -95,13 +95,15 @@ def verify_source(source, tag, sha):
     markers(ui / "App.vue", ("showAds: ref(false)", "adConsentAvailable: ref(false)",
             'v-if="showHostingTab"\n\t\t\t\tv-tooltip.right="formatMessage(messages.modrinthHosting)"',
             "plugin:updater|check", "await enqueueUpdateForInstallation(update.rid)", "modrinthAccountMenuOptions", "id: 'add-friend'"),
-            ("init_ads_window", "SurveyPopup", "modrinth.plus", "upgradeToModrinthPlus", "hasPlus"))
+            ("init_ads_window", "SurveyPopup", "modrinth.plus", "upgradeToModrinthPlus", "hasPlus",
+             "useHostingIntercom", "intercomBubble", "fetchIntercomToken", "messenger-jwt"))
     markers(ui / "pages/User.vue", ('variant="app"',))
     markers(source / "packages/ui/src/layouts/shared/user-profile/layout.vue",
             (':badges="profileBadges"', "badges & ~UserBadge.MIDAS", "props.variant === 'web' &&"))
     markers(ui / "platform/adapters/hosting/manage/layout.vue", (':enable-surveys="false"',))
     markers(source / "packages/ui/src/layouts/wrapped/hosting/manage/root.vue",
-            ("if (props.enableSurveys) {\n\t\tloadTallyScript()",))
+            ("if (props.enableSurveys) {\n\t\tloadTallyScript()", "intercomBubble?.show",
+             'v-if="showIntercom"'), ("@intercom/messenger-js-sdk",))
     markers(ui / "app/shell/sidebar/index.vue", ("FriendsList", "AccountsCard"), ("NewsSidebar", "showNews"))
     require(not any((ui / "features/news").glob("*")), "Unexpected news feature")
     markers(ui / "features/settings/display/behavior-settings.vue", ('v-model="showHostingTab"',), ("showNews",))
@@ -165,7 +167,7 @@ def verify_output(source, tag, target=TARGET):
             "Wrong bundled icon")
     require(digest(dist / "hm-launch-background.png") == BASE["files"]["apps/app-frontend/public/hm-launch-background.png"],
             "Wrong bundled background icon")
-    required = {"panel_connect", "panel_action", "panel_console", "panel_save_pack", "plugin:updater|check", "plugin:install|curseforge_search", "plugin:install|curseforge_install",
+    required = {release_tag(tag)[1:], "panel_connect", "panel_action", "panel_console", "panel_save_pack", "plugin:updater|check", "plugin:install|curseforge_search", "plugin:install|curseforge_install",
                 "hm-launch.show-hosting-tab", "hm-launch.accent", "plugin:auth|login", "plugin:mr-auth|modrinth_login", "plugin:friends|",
                 '"enable-surveys":!1', "enableSurveys&&"}
     for path in dist.rglob("*.js"):
@@ -174,7 +176,8 @@ def verify_output(source, tag, target=TARGET):
         for item in ("plugin:ads|", "ads-window", "sentry.io",
                      "hm-launch.show-news", "news/feed/articles.json", "modrinth.plus", "app.nav.upgrade-to-modrinth-plus",
                      "launcher-files.modrinth.com/updates.json", "modrinth://auth", "analytics.modrinth.com",
-                     "cube-light.webp", "modrinth-social-icon", "x-api-key"):
+                     "cube-light.webp", "modrinth-social-icon", "x-api-key", "messenger-jwt", "widget.intercom.io",
+                     "ykeritl9", "modrinth-hosting-intercom-style"):
             require(item not in data, f"Unexpected {item} in {path}")
     require(not required, f"Missing bundled integrations or survey guard: {required}")
     print(f"Verified NSIS install/uninstall, {arch} payload, UI identity, integrations and privacy")

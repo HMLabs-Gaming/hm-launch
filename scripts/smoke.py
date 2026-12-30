@@ -36,7 +36,8 @@ def verify_network(log):
     hosts = set(log.read_text(encoding="utf-8").lower().splitlines())
     require("tauri.localhost" in hosts and "ipc.localhost" in hosts, "Incomplete WebView2 trace")
     for marker in ("sentry.io", "tally.so", "ads.modrinth", "analytics.modrinth", "google-analytics.com",
-                   "googletagmanager.com", "doubleclick.net", "api.curseforge.com"):
+                   "googletagmanager.com", "doubleclick.net", "api.curseforge.com", "intercom.io",
+                   "intercomcdn.com", "intercom.com"):
         require(not any(marker in host for host in hosts), f"Unexpected WebView2 traffic: {marker}")
     print("Observed WebView2 hosts:", sorted(hosts))
 

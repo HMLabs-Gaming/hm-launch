@@ -387,13 +387,30 @@ jobs:
           HM_REVIEWED_CONTROL: ${{ inputs.reviewed_control }}
         run: python -B scripts/release.py publish
 
+  upgrade:
+    needs: [discover, publish]
+    if: needs.publish.result == 'success' && needs.discover.outputs.tag == 'v0.25.1'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      HM_TAG: ${{ needs.discover.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Test the public update from hm.4 on a fresh Windows desktop
+        run: python -B scripts/upgrade.py
+
   failure:
-    needs: [discover, build, compatibility, platforms, retest, sign, publish]
+    needs: [discover, build, compatibility, platforms, retest, sign, publish, upgrade]
     if: failure()
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Report blocked release
         run: |
-          echo "::error::HM Launch release blocked. Review the failing job before retrying."
-          echo "HM Launch release blocked. Check the failed job and any private draft." >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::HM Launch checks failed. Check the failing job and publication status."
+          echo "Check the failed job and publication status before retrying." >> "$GITHUB_STEP_SUMMARY"

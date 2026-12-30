@@ -1,0 +1,17 @@
+diff --git a/apps/app-frontend/src/features/settings/app-settings-modal/index.vue b/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
+--- a/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
++++ b/apps/app-frontend/src/features/settings/app-settings-modal/index.vue
+@@ -267,11 +267,12 @@
+ 
+ const { progress, version: downloadingVersion } = injectAppUpdateDownloadProgress()
+ 
++const releaseVersion = import.meta.env.VITE_HM_RELEASE_VERSION
+ const { data: appInfo } = useQuery({
+ 	queryKey: ['app-info'],
+ 	networkMode: 'always',
+ 	queryFn: async () => ({
+-		version: await getVersion(),
++		version: releaseVersion || (await getVersion()),
+ 		osPlatform: getOsPlatform(),
+ 		osVersion: getOsVersion(),
+ 	}),

@@ -1,0 +1,251 @@
+diff --git a/apps/app-frontend/src/App.vue b/apps/app-frontend/src/App.vue
+--- a/apps/app-frontend/src/App.vue
++++ b/apps/app-frontend/src/App.vue
+@@ -51,7 +51,6 @@
+ 	TeleportOverflowMenu,
+ 	TooltipDirective,
+ 	useDebugLogger,
+-	useHostingIntercom,
+ 	UserRoleIcon,
+ 	useVIntl,
+ } from '@modrinth/ui'
+@@ -204,7 +203,6 @@
+ const breadcrumbManager = createBreadcrumbManager()
+ provideBreadcrumbManager(breadcrumbManager)
+ const APP_LEFT_NAV_WIDTH = '4rem'
+-const INTERCOM_BUBBLE_DEFAULT_PADDING = 20
+ const credentials = ref()
+ const storedModrinthAccounts = ref([])
+ let credentialsRefreshId = 0
+@@ -230,26 +228,6 @@
+ 		appUpdateState.finishedDownloading.value &&
+ 		appUpdateState.updatesEnabled.value,
+ )
+-const hostingIntercomIdentityKey = computed(() => {
+-	const rawServerId = route.params.id
+-	const serverId = Array.isArray(rawServerId) ? rawServerId[0] : rawServerId
+-	const userId = credentials.value?.user_id ?? credentials.value?.user?.id ?? 'anonymous'
+-	return `${userId}:${serverId ?? 'hosting'}`
+-})
+-const hostingIntercom = useHostingIntercom({
+-	enabled: computed(
+-		() => hostingRouteActive.value && !hostingUpdateRequired.value && !!credentials.value?.session,
+-	),
+-	appId: 'ykeritl9',
+-	fetchToken: fetchIntercomToken,
+-	identityKey: hostingIntercomIdentityKey,
+-	horizontalPadding: computed(() =>
+-		sidebarVisible.value
+-			? sidebarWidth.value + INTERCOM_BUBBLE_DEFAULT_PADDING
+-			: INTERCOM_BUBBLE_DEFAULT_PADDING,
+-	),
+-})
+-
+ const notificationManager = new AppNotificationManager()
+ provideNotificationManager(notificationManager)
+ const { handleError, addNotification } = notificationManager
+@@ -297,7 +275,7 @@
+ 	refetchOnWindowFocus: false,
+ 	refetchOnReconnect: false,
+ })
+-const { width: sidebarWidth, animatedWidth: animatedSidebarWidth } = useSidebarSize()
++const { animatedWidth: animatedSidebarWidth } = useSidebarSize()
+ const sidebarWidthPx = computed(() => `${animatedSidebarWidth.value}px`)
+ const offline = ref(!navigator.onLine)
+ window.addEventListener('offline', () => {
+@@ -315,7 +293,6 @@
+ 		left: ref(APP_LEFT_NAV_WIDTH),
+ 		right: computed(() => (sidebarVisible.value ? sidebarWidthPx.value : '0px')),
+ 	},
+-	intercomBubble: hostingIntercom.intercomBubble,
+ 	featureFlags: {
+ 		serverRamAsBytesAlwaysOn: computed(() =>
+ 			appSettings.getFeatureFlag('server_ram_as_bytes_always_on'),
+@@ -1230,32 +1207,6 @@
+ 	},
+ ])
+ 
+-async function fetchIntercomToken() {
+-	const creds = await getCreds()
+-	if (!creds?.session) {
+-		throw new Error('Not authenticated')
+-	}
+-
+-	const params = new URLSearchParams()
+-	const rawServerId = route.params.id
+-	const serverId = Array.isArray(rawServerId) ? rawServerId[0] : rawServerId
+-	if (route.path.startsWith('/hosting/manage/') && typeof serverId === 'string') {
+-		params.set('server_id', serverId)
+-	}
+-	const query = params.size > 0 ? `?${params.toString()}` : ''
+-
+-	const response = await tauriFetch(`${config.siteUrl}/api/intercom/messenger-jwt${query}`, {
+-		method: 'GET',
+-		headers: {
+-			Authorization: `Bearer ${creds.session}`,
+-		},
+-	})
+-	if (!response.ok) {
+-		throw new Error(`Failed to fetch Intercom token: ${response.status}`)
+-	}
+-	return await response.json()
+-}
+-
+ onMounted(() => {
+ 	invoke('show_window')
+ 
+@@ -1462,7 +1413,9 @@
+ 		addPopupNotification({
+ 			contentType: 'standard',
+ 			title: formatMessage(updatePopupMessages.updateAvailable),
+-			text: formatMessage(updatePopupMessages.body, { version: update.version }),
++			text: formatMessage(updatePopupMessages.body, {
++				version: update.rawJson?.releaseVersion ?? update.version,
++			}),
+ 			type: 'info',
+ 			autoCloseMs: null,
+ 			buttons: [{
+@@ -1485,7 +1438,7 @@
+ 		unlistenUpdateDownload = await subscribeToDownloadProgress(
+ 			appEvents,
+ 			appUpdateDownload,
+-			update.version,
++			update.rawJson?.releaseVersion ?? update.version,
+ 		)
+ 		await enqueueUpdateForInstallation(update.rid)
+ 		finishedDownloading.value = true
+diff --git a/packages/ui/src/components/servers/ServerListing.vue b/packages/ui/src/components/servers/ServerListing.vue
+--- a/packages/ui/src/components/servers/ServerListing.vue
++++ b/packages/ui/src/components/servers/ServerListing.vue
+@@ -210,7 +210,7 @@
+ 					<template v-else> {{ formatMessage(messages.copyIdLabel) }} <CopyIcon /> </template>
+ 				</Button>
+ 				<ButtonLink
+-					v-if="noticeButtons.support"
++					v-if="noticeButtons.support && !externalPlan"
+ 					href="https://support.modrinth.com/en/"
+ 					target="_blank"
+ 					data-server-listing-button
+diff --git a/packages/ui/src/composables/hosting-intercom.ts b/packages/ui/src/composables/hosting-intercom.ts
+--- a/packages/ui/src/composables/hosting-intercom.ts
++++ b/packages/ui/src/composables/hosting-intercom.ts
+@@ -1,6 +1,7 @@
+ import {
+ 	boot as bootIntercom,
+ 	Intercom,
++	show as showIntercom,
+ 	shutdown as shutdownIntercom,
+ 	update as updateIntercom,
+ } from '@intercom/messenger-js-sdk'
+@@ -302,6 +303,7 @@
+ 
+ 	return {
+ 		intercomBubble: {
++			show: showIntercom,
+ 			width: launcherWidth,
+ 			horizontalPadding,
+ 			requestHidden: (id: symbol, hidden: boolean) => {
+diff --git a/packages/ui/src/layouts/wrapped/hosting/manage/index.vue b/packages/ui/src/layouts/wrapped/hosting/manage/index.vue
+--- a/packages/ui/src/layouts/wrapped/hosting/manage/index.vue
++++ b/packages/ui/src/layouts/wrapped/hosting/manage/index.vue
+@@ -68,7 +68,7 @@
+ 								</template>
+ 							</IntlFormatted>
+ 						</li>
+-						<li>{{ formatMessage(messages.errorSupportNotice) }}</li>
++						<li v-if="!externalPlan">{{ formatMessage(messages.errorSupportNotice) }}</li>
+ 
+ 						<li v-if="fetchError" class="text-red">
+ 							<p>{{ formatMessage(messages.errorDetails) }}</p>
+@@ -82,6 +82,7 @@
+ 					</ul>
+ 				</div>
+ 				<ButtonLink
++					v-if="!externalPlan"
+ 					type="colored"
+ 					color="brand"
+ 					size="xl"
+diff --git a/packages/ui/src/layouts/wrapped/hosting/manage/root.vue b/packages/ui/src/layouts/wrapped/hosting/manage/root.vue
+--- a/packages/ui/src/layouts/wrapped/hosting/manage/root.vue
++++ b/packages/ui/src/layouts/wrapped/hosting/manage/root.vue
+@@ -72,7 +72,7 @@
+ 	>
+ 		<ErrorInformationCard
+ 			title="An error occured."
+-			description="Please contact Modrinth Support."
++			:description="showIntercom ? 'Please contact Modrinth Support.' : 'This server is unavailable.'"
+ 			:icon="TransferIcon"
+ 			icon-color="orange"
+ 			:error-details="generalErrorDetails"
+@@ -100,7 +100,7 @@
+ 						Your data is safe and will not be lost, and your server will be back online as soon as
+ 						the issue is resolved.
+ 					</p>
+-					<p class="leading-[170%] text-secondary">
++					<p v-if="showIntercom" class="leading-[170%] text-secondary">
+ 						If reloading does not work initially, please contact Modrinth Support via the chat
+ 						bubble in the bottom right corner and we'll be happy to help.
+ 					</p>
+@@ -278,7 +278,7 @@
+ 							:header="formatMessage(lockMessages.lockedHeader)"
+ 							class="mb-4 shrink-0"
+ 						>
+-							<IntlFormatted :message-id="lockMessages.lockedBody">
++							<IntlFormatted v-if="showIntercom" :message-id="lockMessages.lockedBody">
+ 								<template #support-link="{ children }">
+ 									<button
+ 										type="button"
+@@ -289,6 +289,7 @@
+ 									</button>
+ 								</template>
+ 							</IntlFormatted>
++							<span v-else>{{ formatMessage(lockMessages.lockedReadOnly) }}</span>
+ 						</Admonition>
+ 
+ 						<ServerPanelAdmonitions
+@@ -353,7 +354,6 @@
+ </template>
+ 
+ <script setup lang="ts">
+-import { show as showIntercom } from '@intercom/messenger-js-sdk'
+ import type { Archon, Labrinth } from '@modrinth/api-client'
+ import { ModrinthApiError, NuxtModrinthClient } from '@modrinth/api-client'
+ import {
+@@ -438,6 +438,7 @@
+ 	type BrowseServerContentArgs,
+ 	injectModrinthClient,
+ 	injectNotificationManager,
++	injectPageContext,
+ 	provideServerSettingsModal,
+ } from '#ui/providers'
+ import type { ServerStats } from '#ui/providers/server-context'
+@@ -533,6 +534,7 @@
+ const queryClient = useQueryClient()
+ const route = useRoute()
+ const router = useRouter()
++const showIntercom = injectPageContext(null)?.intercomBubble?.show
+ const onboardingFlow = injectServerOnboardingFlow(null)
+ const debug = useDebugLogger('ServerManage')
+ 
+@@ -604,6 +606,10 @@
+ 	lockedHeader: {
+ 		id: 'servers.manage.locked.header',
+ 		defaultMessage: 'Server locked by support',
++	},
++	lockedReadOnly: {
++		id: 'servers.manage.locked.read-only',
++		defaultMessage: 'This server is temporarily locked. Changes are unavailable.',
+ 	},
+ 	lockedBody: {
+ 		id: 'servers.manage.locked.body',
+diff --git a/packages/ui/src/providers/page-context.ts b/packages/ui/src/providers/page-context.ts
+--- a/packages/ui/src/providers/page-context.ts
++++ b/packages/ui/src/providers/page-context.ts
+@@ -12,6 +12,7 @@
+ 		right: Ref<string> | ComputedRef<string>
+ 	}
+ 	intercomBubble?: {
++		show?: () => void
+ 		width: Ref<number> | ComputedRef<number>
+ 		horizontalPadding: Ref<number> | ComputedRef<number>
+ 		requestHorizontalPadding?: (id: symbol, padding: number | null) => void

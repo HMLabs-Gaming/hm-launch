@@ -8,15 +8,11 @@ import urllib.request
 from pathlib import Path
 
 from updater import manifest, verify_signature
-from prepare import BASE, SHA, TAG, require, validate, windows_version
+from prepare import BASE, SHA, TAG, release_tag, require, validate, windows_version
 
 APP = "modrinth/code"
 FORK = "HMLabs-Gaming/hm-launch"
 FIRST = BASE["tag"] + "-hm.1"
-
-
-def release_tag(tag):
-    return tag + ("-hm.4" if tag == BASE["tag"] else "-hm.1")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -247,7 +243,9 @@ def publish(directory, tag, sha, control):
                   "Manage live stats, console logs, files, backups and compatible mods or plugins. "
                   "Join from Play and use the new responsive Servers view. "
                   "Modrinth Hosting plans open on the web. "
-                  "Windows uses update version 0.25.2-hm.4, based on Modrinth App 0.25.1.")
+                  "The desktop Servers view no longer opens Modrinth Support chat. "
+                  "Settings show the GitHub release version. "
+                  f"Windows uses internal update version {windows_version(tag)}, based on Modrinth App {tag[1:]}.")
     endpoint = f"/repos/{FORK}/releases"
     draft = request(endpoint, "POST", {"tag_name": target, "target_commitish": control, "name": f"HM Launch {target}",
                                        "body": notes, "draft": True, "prerelease": False})

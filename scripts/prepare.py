@@ -18,8 +18,12 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def release_tag(tag):
+    return tag + ("-hm.5" if tag == BASE["tag"] else "-hm.1")
+
+
 def windows_version(tag):
-    return "0.25.2-hm.4" if tag == BASE["tag"] else tag[1:]
+    return "0.25.2-hm.5" if tag == BASE["tag"] else tag[1:]
 
 
 def validate(tag, sha):
@@ -73,7 +77,17 @@ def apply(source, tag, sha):
         require(text.count(old) == 1, "Ambiguous Tauri version")
         config.write_text(text.replace(old, f'"version": "{tag[1:]}"'), encoding="utf-8", newline="\n")
         git(source, "add", "--", "apps/app/tauri.conf.json")
+    settings = source / "apps/app-frontend/src/features/settings/app-settings-modal/index.vue"
+    settings.write_text(with_release_label(settings.read_text(encoding="utf-8"), tag),
+                        encoding="utf-8", newline="\n")
+    git(source, "add", "--", str(settings.relative_to(source)))
     print(f"Applied {len(patches)} patches to {tag} ({sha}), {len(changed)} files")
+
+
+def with_release_label(text, tag):
+    placeholder = "import.meta.env.VITE_HM_RELEASE_VERSION"
+    require(text.count(placeholder) == 1, "Ambiguous release label")
+    return text.replace(placeholder, json.dumps(release_tag(tag)[1:]))
 
 
 if __name__ == "__main__":

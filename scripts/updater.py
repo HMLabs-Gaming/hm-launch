@@ -31,7 +31,7 @@ def verify_signature(installer, signature, version):
 
 
 def manifest(version, target, installers):
-    return {"version": version, "platforms": {
+    return {"version": version, "releaseVersion": target[1:], "platforms": {
         platform: {
             "url": f"https://github.com/HMLabs-Gaming/hm-launch/releases/download/{target}/{name}",
             "signature": signature,
