@@ -36,7 +36,8 @@ def install(path):
 
 
 def start(exe, title):
-    proc = subprocess.Popen([str(exe)], cwd=exe.parent)
+    proc = subprocess.Popen([str(exe)], cwd=exe.parent, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(90):
         require(proc.poll() is None, f"{title} exited during startup")
         window = main_window(proc.pid, title)

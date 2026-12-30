@@ -22,6 +22,10 @@ on:
         description: Optional previous HM Launch dry-run ID for isolated retesting only
         type: string
         required: false
+      upgrade_only:
+        description: Test the published hm.4 to hm.5 upgrade only
+        type: boolean
+        default: false
 
 permissions: {}
 concurrency:
@@ -30,7 +34,7 @@ concurrency:
 
 jobs:
   discover:
-    if: github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control'
+    if: github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control' && !inputs.upgrade_only
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -389,20 +393,23 @@ jobs:
 
   upgrade:
     needs: [discover, publish]
-    if: needs.publish.result == 'success' && needs.discover.outputs.tag == 'v0.25.1'
+    if: >-
+      always() && github.repository == 'HMLabs-Gaming/hm-launch' && github.ref == 'refs/heads/hm-control' &&
+      ((needs.publish.result == 'success' && needs.discover.outputs.tag == 'v0.25.1') ||
+      (github.event_name == 'workflow_dispatch' && inputs.upgrade_only && inputs.dry_run))
     runs-on: windows-latest
     timeout-minutes: 12
     permissions:
       contents: read
     env:
-      HM_TAG: ${{ needs.discover.outputs.tag }}
+      HM_TAG: v0.25.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Test the public update from hm.4 on a fresh Windows desktop
-        run: python -B scripts/upgrade.py
+        run: python -u -B scripts/upgrade.py
 
   failure:
     needs: [discover, build, compatibility, platforms, retest, sign, publish, upgrade]
