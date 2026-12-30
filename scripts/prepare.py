@@ -18,6 +18,10 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def windows_version(tag):
+    return "0.25.2-hm.4" if tag == BASE["tag"] else tag[1:]
+
+
 def validate(tag, sha):
     require(TAG.fullmatch(tag) and SHA.fullmatch(sha), "Invalid upstream ref")
     require(tuple(map(int, tag[1:].split("."))) >= tuple(map(int, BASE["tag"][1:].split("."))),

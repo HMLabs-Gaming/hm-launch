@@ -25,6 +25,13 @@ class Pipeline(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.newest(releases[2:])
 
+    def test_windows_revision(self):
+        tag = BASE["tag"]
+        self.assertEqual(release.release_tag(tag), "v0.25.1-hm.4")
+        self.assertEqual(release.windows_version(tag), "0.25.2-hm.4")
+        self.assertEqual(release.windows_version("v0.25.2"), "0.25.2")
+        self.assertEqual(release.decision(tag, [entry("v0.25.1-hm.3")], None, True), "skip")
+
     def test_duplicate_and_first_approval(self):
         tag = BASE["tag"]
         self.assertEqual(release.decision(tag, [], None, False), "build")

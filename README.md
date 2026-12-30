@@ -14,6 +14,7 @@ HM Launch is a free, open-source Minecraft: Java Edition launcher for Windows an
 - **Less clutter:** No in-app advertising, news feed, Modrinth+ promotions, or optional app analytics.
 - **Stay connected:** Manage your skins, screenshots, and friends, with HM Launch Discord Rich Presence.
 - **Independent installation:** Use HM Launch alongside the official Modrinth App without sharing their local profiles or settings.
+- **Manage servers:** Connect multiple Pelican or Pterodactyl panels and manage Modrinth Hosting servers alongside them. Use the live console, manage backups and files, install compatible content and join from Play.
 - **Stay up to date:** On Windows, HM Launch checks for signed updates from its own GitHub releases.
 
 CurseForge integration is in development and requires an authorized API key before it can be enabled for public use.
@@ -25,7 +26,7 @@ Choose **x64** for Intel and AMD PCs or **ARM64** for 64-bit ARM devices.
 1. Open the [latest GitHub release](https://github.com/HMLabs-Gaming/hm-launch/releases/latest).
 2. Select your package.
    - Windows users can run the matching `-setup.exe`.
-   - Linux users can install the DEB or RPM with their distribution’s package manager. To run the AppImage, make it executable with `chmod +x` first. AppImage requires FUSE.
+   - Linux users can install the DEB or RPM with their distribution's package manager. To run the AppImage, make it executable with `chmod +x` first. AppImage requires FUSE.
    - For Linux updates, download the corresponding package from the latest release.
 3. Sign in with your Minecraft account and start playing.
 

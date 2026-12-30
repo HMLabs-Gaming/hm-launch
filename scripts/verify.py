@@ -5,7 +5,7 @@ import re
 import struct
 from pathlib import Path
 
-from prepare import BASE, digest, require, validate
+from prepare import BASE, digest, require, validate, windows_version
 from icons import verify as verify_icons
 
 TARGET = Path("target/x86_64-pc-windows-msvc/release")
@@ -64,6 +64,23 @@ def verify_source(source, tag, sha):
             "set_large_window_icon(hwnd)", "SendMessageW(hwnd, WM_SETICON, kind", "ICON_BIG",
             "tauri_plugin_single_instance::init", "tauri_plugin_http::init", "api::friends::init()"),
             ("api::ads::init", "tauri_plugin_deep_link::init", "analytics::drain_events"))
+    markers(app / "src/panels.rs", ("keyring::Entry::new", "redirect(reqwest::redirect::Policy::none())",
+            ".https_only(true)", "Kind::Pelican", "Kind::Pterodactyl", "panel_console", "panel_disconnect"))
+    markers(ui / "platform/adapters/hosting/servers-page.vue", ("<PanelList", "<PanelCards", "ServersManagePageIndex"))
+    markers(ui / "features/panels/PanelPlay.vue", ("HostingPlayCard", "startJoinServer", "savePanelPack", "install_create_instance"))
+    markers(ui / "features/panels/hosting-links.ts", ("https://modrinth.com/hosting#plan", "https://hmlabs.eu/launch/docs/servers/"))
+    markers(ui / "features/panels/PanelList.vue", ("openHostingPlan", "ToolbarTabs", "messages.newServer"))
+    markers(ui / "platform/adapters/hosting/servers-page.vue", ("ServersPreview", "on-new-server", "external-plan"), ("billing_internal", "stripePublishableKey"))
+    markers(ui / "features/hosting/prefetch.ts", ("serverListQueryOptions",), ("billing_internal",))
+    markers(ui / "config.ts", forbidden=("stripePublishableKey",))
+    markers(source / "packages/ui/src/layouts/wrapped/hosting/manage/index.vue", ("checkoutEnabled", "props.onNewServer", "startNewServer"))
+    markers(ui / "App.vue", ('to="/hosting/manage"',), ('to="/panels"',))
+    markers(ui / "features/panels/PanelContent.vue", ("getProjectVersions", "get_search_results_v3", "action: 'install'",
+            "ContentPageLayout", "BrowsePageLayout", "prevent-unlock", "sidebar-teleport-target", "identify(", "installVersion: replaceVersion"))
+    markers(ui / "features/panels/ServerView.vue", ("HostingOverviewContent", "HostingBackupHistory",
+            "AccessTable", "PanelFiles", "consoleStream", "lock_backup", "delete_backup", "set_startup", "event.type === 'stats'"))
+    markers(ui / "features/panels/PanelFiles.vue", ("FilePageLayout", "provideFileManager", "confirmDiscardChanges"))
+    markers(ui / "platform/app-lib/panels/commands.ts", ("panel_connect", "panel_action", "panel_console", "panel_save_pack"))
     markers(app / "build.rs", forbidden=('"ads"', "reset_analytics_installation_id"))
     markers(lib / "state/mod.rs", ("settings.telemetry = false;",), ("migrate_legacy_data", "app_analytics::init"))
     markers(lib / "state/dirs.rs", ("HM_LAUNCH_CONFIG_DIR", "join(app_identifier)"), ("THESEUS_CONFIG_DIR",))
@@ -114,14 +131,14 @@ def verify_output(source, tag, target=TARGET):
     nsi = output / f"nsis/{arch}/installer.nsi"
     markers(nsi, ('!define PRODUCTNAME "HM Launch"', '!define MAINBINARYNAME "HM Launch"',
                   '!define MANUFACTURER "HMLabs"', '!define INSTALLMODE "currentUser"',
-                  '!define BUNDLEID "eu.hmlabs.hmlaunch"', f'!define VERSION "{tag[1:]}"',
+                  '!define BUNDLEID "eu.hmlabs.hmlaunch"', f'!define VERSION "{windows_version(tag)}"',
                   r'Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCTNAME}',
                   r'Software\${MANUFACTURER}', r'RmDir /r "$APPDATA\${BUNDLEID}"',
                   r'RmDir /r "$LOCALAPPDATA\${BUNDLEID}"', r'CreateShortcut "$DESKTOP\${PRODUCTNAME}.lnk"'),
             ("modrinth://", "ModrinthApp", "Modrinth App", ".mrpack", "APP_ASSOCIATE",
              "APP_UNASSOCIATE", "URL Protocol", r"Software\Classes", "hooks.nsi", "updates.json"))
     require(not re.search(r"(?im)^\s*!(?:macro|define)\s+NSIS_HOOK_", text(nsi)), "Custom installer hook")
-    installer = output / "bundle/nsis" / f"HM Launch_{tag[1:]}_{arch}-setup.exe"
+    installer = output / "bundle/nsis" / f"HM Launch_{windows_version(tag)}_{arch}-setup.exe"
     require(list(installer.parent.glob("*.exe")) == [installer], "Unexpected installer count")
     for file, machine in ((output / "HM Launch.exe", 0xaa64 if arm else 0x8664), (installer, 0x14c)):
         with file.open("rb") as stream:
@@ -130,6 +147,7 @@ def verify_output(source, tag, target=TARGET):
             stream.seek(struct.unpack("<I", stream.read(4))[0])
             require(stream.read(6) == b"PE\0\0" + struct.pack("<H", machine), f"Wrong architecture: {file}")
     app_bytes = (output / "HM Launch.exe").read_bytes()
+    require(windows_version(tag).encode() in app_bytes, "Missing Windows update version")
     require(b"1586921643098243286" in app_bytes and b"1123683254248148992" not in app_bytes,
             "Unexpected Discord application ID")
     from windows_icons import verify_resources
@@ -145,7 +163,7 @@ def verify_output(source, tag, target=TARGET):
             "Wrong bundled icon")
     require(digest(dist / "hm-launch-background.png") == BASE["files"]["apps/app-frontend/public/hm-launch-background.png"],
             "Wrong bundled background icon")
-    required = {"plugin:updater|check", "plugin:install|curseforge_search", "plugin:install|curseforge_install",
+    required = {"panel_connect", "panel_action", "panel_console", "panel_save_pack", "plugin:updater|check", "plugin:install|curseforge_search", "plugin:install|curseforge_install",
                 "hm-launch.show-hosting-tab", "hm-launch.accent", "plugin:auth|login", "plugin:mr-auth|modrinth_login", "plugin:friends|",
                 '"enable-surveys":!1', "enableSurveys&&"}
     for path in dist.rglob("*.js"):

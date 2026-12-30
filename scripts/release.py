@@ -8,7 +8,7 @@ import urllib.request
 from pathlib import Path
 
 from updater import manifest, verify_signature
-from prepare import BASE, SHA, TAG, require, validate
+from prepare import BASE, SHA, TAG, require, validate, windows_version
 
 APP = "modrinth/code"
 FORK = "HMLabs-Gaming/hm-launch"
@@ -16,7 +16,7 @@ FIRST = BASE["tag"] + "-hm.1"
 
 
 def release_tag(tag):
-    return tag + ("-hm.3" if tag == BASE["tag"] else "-hm.1")
+    return tag + ("-hm.4" if tag == BASE["tag"] else "-hm.1")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -85,6 +85,8 @@ def decision(tag, entries, existing_ref, automatic):
         return "skip"
     require(not any(entry["tag_name"] == target for entry in entries) and not existing_ref,
             f"{target} is reserved by a draft, prerelease or standalone tag. Review it before retrying.")
+    if automatic and tag == BASE["tag"]:
+        return "skip"
     if automatic:
         require(any(entry["tag_name"] == FIRST and entry["draft"] is False
                     and entry["prerelease"] is False and entry["published_at"] for entry in entries),
@@ -111,7 +113,7 @@ def asset_names(tag):
 def platform_files(tag):
     version = tag[1:]
     prefix = f"hm-launch-{release_tag(tag)[1:]}-"
-    files = {prefix + "windows-arm64-setup.exe": f"HM Launch_{version}_arm64-setup.exe"}
+    files = {prefix + "windows-arm64-setup.exe": f"HM Launch_{windows_version(tag)}_arm64-setup.exe"}
     for label, cpu, deb in (("x64", "x86_64", "amd64"), ("arm64", "aarch64", "arm64")):
         name = prefix + "linux-" + label
         files[name + ".AppImage"] = f"HM Launch_{version}_{'amd64' if label == 'x64' else cpu}.AppImage"
@@ -140,7 +142,7 @@ def installers(tag):
 
 
 def update_feed(directory, tag):
-    return manifest(tag, release_tag(tag), {
+    return manifest(windows_version(tag), release_tag(tag), {
         platform: (name, (directory / (name + ".sig")).read_text().strip())
         for platform, name in installers(tag).items()
     })
@@ -191,14 +193,14 @@ def verify_assets(directory, tag, sha, control, *, preview=False, signed=False):
         feed = update_feed(directory, tag)
         require(json.loads((directory / "latest.json").read_text()) == feed, "Unexpected update manifest")
         for platform, name in installers(tag).items():
-            verify_signature(directory / name, feed["platforms"][platform]["signature"], tag[1:])
+            verify_signature(directory / name, feed["platforms"][platform]["signature"], windows_version(tag))
     return names
 
 
 def sign(directory, tag, sha, control):
     import subprocess
     for name in installers(tag).values():
-        subprocess.run(["signer/node_modules/.bin/tauri", "signer", "sign", "--app-version", tag[1:],
+        subprocess.run(["signer/node_modules/.bin/tauri", "signer", "sign", "--app-version", windows_version(tag),
                         str(directory / name)], check=True, stdout=subprocess.DEVNULL)
     (directory / "latest.json").write_text(json.dumps(update_feed(directory, tag)) + "\n")
     verify_assets(directory, tag, sha, control, signed=True)
@@ -239,6 +241,13 @@ def publish(directory, tag, sha, control):
              "Linux x64 and ARM64 packages in AppImage, DEB and RPM formats. Windows x64 and ARM64 installers signed for the Tauri updater. No Authenticode certificate. SmartScreen may warn. "
              "The source archive includes the patched tree, build scripts, licenses and notices. "
              "Verify the packages against SHA256SUMS.txt.")
+    if tag == BASE["tag"]:
+        notes += ("\n\n## Server management\n\n"
+                  "Connect multiple Pelican and Pterodactyl panels alongside Modrinth Hosting. "
+                  "Manage live stats, console logs, files, backups and compatible mods or plugins. "
+                  "Join from Play and use the new responsive Servers view. "
+                  "Modrinth Hosting plans open on the web. "
+                  "Windows uses update version 0.25.2-hm.4, based on Modrinth App 0.25.1.")
     endpoint = f"/repos/{FORK}/releases"
     draft = request(endpoint, "POST", {"tag_name": target, "target_commitish": control, "name": f"HM Launch {target}",
                                        "body": notes, "draft": True, "prerelease": False})

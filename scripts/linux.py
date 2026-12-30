@@ -21,6 +21,7 @@ def build(source, arch):
     subprocess.run(["corepack", "pnpm", "install", "--frozen-lockfile", "--ignore-scripts"], check=True)
     subprocess.run(["corepack", "pnpm", "--filter=@modrinth/app", "run", "tauri", "build",
                     "--bundles", "deb,rpm,appimage", "--", "--locked"], check=True)
+    subprocess.run(["cargo", "test", "--release", "--locked", "-p", "theseus_gui", "panels::tests"], check=True)
     subprocess.run(["git", "diff", "--exit-code"], check=True)
     bundle = Path("target/release/bundle")
     deb, = bundle.glob("deb/*.deb")
