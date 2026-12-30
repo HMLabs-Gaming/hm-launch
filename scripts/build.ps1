@@ -58,11 +58,13 @@ try {
     node "$PSScriptRoot/test-provider.mjs" $sourcePath
     if ($Target -eq "x86_64-pc-windows-msvc") {
         cargo test --locked --release --target $Target -p theseus --lib --features tauri curseforge
-        cargo test --locked --release --target $Target -p theseus_gui panels::tests
     }
     $version = & python -B -c "import sys; sys.path.insert(0,sys.argv[1]); from prepare import windows_version; print(windows_version(sys.argv[2]))" $PSScriptRoot $Tag
     @{ version = $version } | ConvertTo-Json -Compress | Set-Content -LiteralPath $versionConfig -Encoding utf8NoBOM
     corepack pnpm --filter=@modrinth/app run tauri build --config $versionConfig --target $Target --bundles nsis -- --locked
+    if ($Target -eq "x86_64-pc-windows-msvc") {
+        cargo test --locked --release --target $Target -p theseus_gui panels::tests
+    }
     git diff --exit-code
     & python -B "$PSScriptRoot/verify.py" $sourcePath $Tag $Sha --output --target $Target
 } finally {
