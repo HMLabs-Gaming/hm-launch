@@ -61,6 +61,7 @@ def verify_source(source, tag, sha):
              if isinstance(p, str) and p.startswith("updater:")] == ["updater:allow-check"], "Unexpected updater grants")
     markers(app / "src/main.rs", ("State::init(app.config().identifier.clone())",
             "on_webview_ready(observe_smoke_requests)", "HM_LAUNCH_CI_SMOKE", "webview-hosts.log",
+            "app-version.txt", "webview.app_handle().package_info().version",
             "set_large_window_icon(hwnd)", "SendMessageW(hwnd, WM_SETICON, kind", "ICON_BIG",
             "tauri_plugin_single_instance::init", "tauri_plugin_http::init", "api::friends::init()"),
             ("api::ads::init", "tauri_plugin_deep_link::init", "analytics::drain_events"))
@@ -147,7 +148,8 @@ def verify_output(source, tag, target=TARGET):
             stream.seek(struct.unpack("<I", stream.read(4))[0])
             require(stream.read(6) == b"PE\0\0" + struct.pack("<H", machine), f"Wrong architecture: {file}")
     app_bytes = (output / "HM Launch.exe").read_bytes()
-    require(windows_version(tag).encode() in app_bytes, "Missing Windows update version")
+    if arm:
+        require(windows_version(tag).encode() in app_bytes, "Missing Windows ARM64 update version")
     require(b"1586921643098243286" in app_bytes and b"1123683254248148992" not in app_bytes,
             "Unexpected Discord application ID")
     from windows_icons import verify_resources

@@ -1,0 +1,17 @@
+diff --git a/apps/app/src/main.rs b/apps/app/src/main.rs
+--- a/apps/app/src/main.rs
++++ b/apps/app/src/main.rs
+@@ -167,7 +167,12 @@
+     let Some(directory) = env::var_os("HM_LAUNCH_CONFIG_DIR") else {
+         return;
+     };
+-    let path = std::path::PathBuf::from(directory).join("webview-hosts.log");
++    let directory = std::path::PathBuf::from(directory);
++    let version = &webview.app_handle().package_info().version;
++    if std::fs::write(directory.join("app-version.txt"), version.to_string()).is_err() {
++        return;
++    }
++    let path = directory.join("webview-hosts.log");
+     let Ok(mut report) = std::fs::File::create_new(path) else {
+         return;
+     };

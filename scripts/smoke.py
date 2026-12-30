@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from prepare import require
+from prepare import require, windows_version
 from verify import TARGET
 
 
@@ -92,6 +92,9 @@ def run(source):
         if process.poll() is None:
             process.kill()
             process.wait()
+    version = (data / "app-version.txt").read_text(encoding="utf-8")
+    require(version == windows_version(os.environ["HM_TAG"]), f"Unexpected Tauri version: {version}")
+    print(f"Verified Tauri updater version {version}")
     verify_network(data / "webview-hosts.log")
     print("Isolated startup, single instance, clean shutdown and privacy checks passed")
 
