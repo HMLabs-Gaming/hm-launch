@@ -59,7 +59,7 @@ try {
     if ($Target -eq "x86_64-pc-windows-msvc") {
         cargo test --locked --release --target $Target -p theseus --lib --features tauri curseforge
         # Tauri codegen needs frontendDist even for tests. Keep the final app build last.
-        corepack pnpm --filter=@modrinth/app-frontend exec vite build
+        corepack pnpm turbo run build --filter=@modrinth/app-frontend
         cargo test --locked --release --target $Target -p theseus_gui panels::tests
     }
     $version = & python -B -c "import sys; sys.path.insert(0,sys.argv[1]); from prepare import windows_version; print(windows_version(sys.argv[2]))" $PSScriptRoot $Tag
